@@ -1,0 +1,44 @@
+# Runs everything except Ollama, which stays on the host so that it can use the GPU.
+#   docker compose up --build --scale agent=2
+services:
+  store:
+    build: { context: ., target: store }
+    ports: ["${STORE_PORT:-3000}:3000"]
+    environment:
+      AGENT_URL: http://agent:3001
+    volumes: [store-data:/app/data/dynamic]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+
+  agent:
+    build: { context: ., target: agent }
+    environment:
+      STORE_API_URL: http://store:3000
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+      SESSION_DB_URL: postgres://agent:${POSTGRES_PASSWORD:-agent}@sessions:5432/agent
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      sessions: { condition: service_healthy }
+      store: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/agent/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+    restart: unless-stopped
+
+  # Keeps conversations, so that any agent replica can serve any request.
+  sessions:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: agent
+      POSTGRES_DB: agent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agent}
+    volumes: [session-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent"]
+      interval: 5s
+
+volumes:
+  store-data:
+  session-data:
