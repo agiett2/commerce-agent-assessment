@@ -1,0 +1,28 @@
+import { z } from 'zod';
+
+const ConfigSchema = z.object({
+  PORT: z.coerce.number().int().positive().default(3001),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'silent']).default('info'),
+  STORE_API_URL: z.url().default('http://localhost:3000'),
+  OLLAMA_URL: z.url().default('http://localhost:11434'),
+  OLLAMA_MODEL: z.string().startsWith('qwen3').default('qwen3:8b'),
+  OLLAMA_THINK: z.stringbool().default(false),
+  OLLAMA_CONTEXT_TOKENS: z.coerce.number().int().min(4096).default(8192),
+  SESSION_DB_URL: z.string().optional(),
+  SESSION_TTL_MINUTES: z.coerce.number().positive().default(120),
+  TURN_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(60),
+});
+
+export type Config = z.infer<typeof ConfigSchema>;
+
+/** Validates the environment up front so a bad deployment fails at startup, not mid-conversation. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  // Docker Compose passes unset optional variables as empty strings.
+  const defined = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ''));
+  const result = ConfigSchema.safeParse(defined);
+  if (!result.success) {
+    throw new Error(`Invalid configuration:\n${z.prettifyError(result.error)}`);
+  }
+  return result.data;
+}

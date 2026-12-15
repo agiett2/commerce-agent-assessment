@@ -1,0 +1,208 @@
+import { InMemorySessionService } from '@google/adk';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createStoreAgent } from '../agent/store-agent.js';
+import { createLogger } from '../logger.js';
+import { StoreUnavailableError } from '../store/store-client.js';
+import { buildOrder, FakeStore } from '../testing/fake-store.js';
+import { ScriptedLlm } from '../testing/scripted-llm.js';
+import { type ChatInput, ChatService } from './chat-service.js';
+import type { Proposal } from './contract.js';
+import { toUiStream } from './ui-stream.js';
+
+const SESSION = 'session-1';
+
+describe('a conversation with the agent', () => {
+  let llm: ScriptedLlm;
+  let store: FakeStore;
+  let chat: ChatService;
+
+  beforeEach(() => {
+    llm = new ScriptedLlm();
+    store = new FakeStore();
+    const agent = createStoreAgent({ llm, store, logger: createLogger('silent') });
+    chat = new ChatService(agent, new InMemorySessionService(), 5_000);
+  });
+
+  async function turn(input: ChatInput) {
+    let text = '';
+    const proposals: Proposal[] = [];
+    let storeChanged = false;
+    for await (const chunk of toUiStream(chat.runTurn(SESSION, input, new AbortController().signal))) {
+      if (chunk.type === 'text-delta') text += chunk.delta;
+      if (chunk.type === 'data-proposal') proposals.push(chunk.data);
+      if (chunk.type === 'data-storeChanged') storeChanged = true;
+    }
+    return { text, proposals, storeChanged };
+  }
+
+  const say = (text: string) => turn({ type: 'text', text });
+  const decide = (proposal: Proposal | undefined, approved: boolean) =>
+    turn({ type: 'decision', decision: { proposalId: proposal!.id, approved } });
+
+  const cancelCall = { name: 'update_order_status', args: { orderNumber: 'ORD-1001', status: 'cancelled' } };
+  const priceCall = { name: 'update_product_price', args: { sku: 'SKU-001', price: 49.99 } };
+
+  describe('when asked for a change', () => {
+    it('proposes it without writing anything', async () => {
+      llm.willCall(cancelCall);
+      const { proposals, storeChanged } = await say('Cancel order ORD-1001');
+
+      expect(proposals).toEqual([
+        {
+          id: expect.any(String),
+          title: 'Cancel order ORD-1001',
+          changes: [{ field: 'Status', from: 'pending', to: 'cancelled' }],
+          warnings: [expect.stringContaining('cannot be undone'), expect.stringContaining('does not issue a refund')],
+        },
+      ]);
+      expect(store.writes).toEqual([]);
+      expect(storeChanged).toBe(false);
+    });
+
+    it('applies it once confirmed and reports the result without asking the model', async () => {
+      llm.willCall(cancelCall);
+      const { proposals } = await say('Cancel order ORD-1001');
+      const reply = await decide(proposals[0], true);
+
+      expect(store.writes).toEqual(['cancel order-1']);
+      expect(reply.text).toBe('Done. Order ORD-1001 is now cancelled (was pending).');
+      expect(reply.storeChanged).toBe(true);
+      expect(llm.requests).toHaveLength(1);
+    });
+
+    it('updates the price of exactly the requested SKU', async () => {
+      llm.willCall(priceCall);
+      const { proposals } = await say('Change the price of SKU-001 to $49.99');
+      await decide(proposals[0], true);
+      expect(store.writes).toEqual(['price variant-1 49.99']);
+    });
+
+    it('changes a product description', async () => {
+      llm.willCall({ name: 'update_product_description', args: { product: 'sku-001', description: ' New ' } });
+      const { proposals } = await say('Describe SKU-001 as "New"');
+      expect(proposals[0]?.changes).toEqual([{ field: 'Description', from: 'Old description', to: 'New' }]);
+      await decide(proposals[0], true);
+      expect(store.products[0]?.description).toBe('New');
+    });
+
+    it('changes nothing when declined', async () => {
+      llm.willCall(priceCall);
+      const { proposals } = await say('Change the price');
+      const reply = await decide(proposals[0], false);
+      expect(reply.text).toBe('Okay, I left everything as it was.');
+      expect(store.writes).toEqual([]);
+    });
+
+    it('refuses to apply a proposal when the data changed in the meantime', async () => {
+      llm.willCall(priceCall);
+      const { proposals } = await say('Change the price');
+      store.products[0]!.variants[0]!.price = 60;
+      const reply = await decide(proposals[0], true);
+      expect(reply.text).toContain('changed after I proposed this');
+      expect(store.writes).toEqual([]);
+    });
+
+    it('does not apply the same proposal twice', async () => {
+      llm.willCall(priceCall);
+      const { proposals } = await say('Change the price');
+      await decide(proposals[0], true);
+      await expect(decide(proposals[0], true)).rejects.toThrow('already been answered');
+      expect(store.writes).toHaveLength(1);
+    });
+
+    it('rejects a decision about an unknown proposal', async () => {
+      await expect(decide({ id: 'made-up' } as Proposal, true)).rejects.toThrow('expired');
+    });
+
+    it('admits uncertainty when an approved write gets no answer', async () => {
+      llm.willCall(priceCall);
+      const { proposals } = await say('Change the price');
+      store.failNextWriteWith = new StoreUnavailableError('timeout');
+      const reply = await decide(proposals[0], true);
+      expect(reply.text).toContain('cannot tell whether the change was saved');
+    });
+  });
+
+  describe('when asked for several changes at once', () => {
+    beforeEach(() => void store.orders.push(buildOrder({ id: 'order-2', orderNumber: 'ORD-1002' })));
+    const cancel = (orderNumber: string) => ({
+      name: 'update_order_status',
+      args: { orderNumber, status: 'cancelled' },
+    });
+
+    it('lets each one be decided separately', async () => {
+      llm.willCall(cancel('ORD-1001'), cancel('ORD-1002'));
+      const { proposals } = await say('Cancel 1001 and 1002');
+      expect(proposals).toHaveLength(2);
+      await decide(proposals[0], false);
+      await decide(proposals[1], true);
+      expect(store.writes).toEqual(['cancel order-2']);
+    });
+
+    it('explains the invalid ones next to the valid proposals', async () => {
+      llm.willCall(cancel('ORD-1001'), cancel('ORD-9999'));
+      const { proposals, text } = await say('Cancel 1001 and 9999');
+      expect(proposals).toHaveLength(1);
+      expect(text).toBe('I could not find order ORD-9999.');
+    });
+  });
+
+  describe('when the request is invalid', () => {
+    it.each([
+      ['an unknown order', { name: 'update_order_status', args: { orderNumber: 'ORD-1043', status: 'cancelled' } }, 'could not find order ORD-1043'],
+      ['a negative price', { name: 'update_product_price', args: { sku: 'SKU-001', price: -5 } }, 'cannot be negative'],
+      ['an unknown SKU', { name: 'update_product_price', args: { sku: 'SKU-00', price: 5 } }, 'No product has the SKU'],
+      ['a forbidden transition', { name: 'update_order_status', args: { orderNumber: '1001', status: 'delivered' } }, 'cannot become delivered'],
+      ['a refund', { name: 'update_order_status', args: { orderNumber: '1001', status: 'refunded' } }, 'Refunds move money'],
+    ])('gives the model a clear reason for %s', async (_, call, reason) => {
+      llm.willCall(call).willSay('An explanation');
+      const { proposals, text } = await say('Do it');
+
+      const lastPart = llm.requests[1]?.contents.at(-1)?.parts?.[0];
+      expect(lastPart?.functionResponse?.response).toMatchObject({
+        status: 'error',
+        message: expect.stringContaining(reason),
+      });
+      expect(text).toBe('An explanation');
+      expect(proposals).toEqual([]);
+      expect(store.writes).toEqual([]);
+    });
+
+    it('lets the model recover from arguments that do not match the schema', async () => {
+      llm
+        .willCall({ name: 'update_product_price', args: { sku: 'SKU-001', price: 'cheap' } })
+        .willCall(priceCall);
+      const { proposals } = await say('Change the price');
+      expect(proposals).toHaveLength(1);
+    });
+
+    it('lets the model recover from calling a tool that does not exist', async () => {
+      llm.willCall({ name: 'delete_everything', args: {} }).willSay('I cannot do that.');
+      expect((await say('Delete everything')).text).toBe('I cannot do that.');
+    });
+  });
+
+  it('remembers earlier turns, without the confirmation handshake', async () => {
+    llm.willCall(priceCall).willSay('It costs $49.99.');
+    const { proposals } = await say('Change the price of SKU-001');
+    await decide(proposals[0], true);
+    await say('What does it cost now?');
+
+    const history = JSON.stringify(llm.requests.at(-1)?.contents);
+    expect(history).toContain('Change the price of SKU-001');
+    expect(history).toContain('now costs $49.99');
+    expect(history).not.toContain('adk_request_confirmation');
+  });
+
+  it('rejects a second message while the first is still being answered', async () => {
+    llm.willSay('Hello');
+    const first = say('Hi');
+    await expect(say('Hi again')).rejects.toThrow('still working');
+    expect((await first).text).toBe('Hello');
+  });
+
+  it('never shows an empty answer', async () => {
+    llm.willSay('');
+    expect((await say('Hi')).text).toContain('rephrase');
+  });
+});
