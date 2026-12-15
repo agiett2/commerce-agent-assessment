@@ -1,3 +1,4 @@
+import { createServer } from 'http';
 import express, { Request, Response, NextFunction } from 'express';
 import productsRouter from '../routes/products';
 import ordersRouter from '../routes/orders';
@@ -57,4 +58,16 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
   }
 });
 
-export default app;
+// Listen on 127.0.0.1 ourselves. Left to supertest, the server binds a random port on all
+// interfaces, and another local program on 127.0.0.1 with that port can answer instead.
+const server = createServer(app);
+
+beforeAll((done) => {
+  server.listen(0, '127.0.0.1', done);
+});
+
+afterAll((done) => {
+  server.close(done);
+});
+
+export default server;

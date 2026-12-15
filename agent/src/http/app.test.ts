@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { type BaseLlm, InMemorySessionService } from '@google/adk';
@@ -22,8 +23,9 @@ async function start({
   const logger = createLogger('silent');
   const chat = new ChatService(createStoreAgent({ llm, store: new FakeStore(), logger }), sessions, turnTimeoutMs);
   const app = createApp({ chat, readiness: { llm: async () => ready }, rateLimitPerMinute, logger });
-  const server = app.listen(0);
+  const server = app.listen(0, '127.0.0.1');
   onTestFinished(() => void server.close());
+  await once(server, 'listening');
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
