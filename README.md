@@ -1,0 +1,89 @@
+# Store admin with an AI assistant
+
+An e-commerce admin dashboard with a chatbot that looks up orders and products, changes order statuses, and changes product prices and descriptions, all in natural language. The original task is in [ASSIGNMENT.md](ASSIGNMENT.md).
+
+## Setup
+
+You need Node.js 22.22+ (or 24.15+) and [Ollama](https://ollama.com).
+
+```bash
+ollama pull qwen3:8b      # about 5 GB; Ollama must be running
+npm install
+npm run dev
+```
+
+Open <http://localhost:3000/admin>. The first UI build takes a few seconds. Then try:
+
+- `Show pending orders`
+- `Cancel order ORD-1001`
+- `Change the price of HP-BLK-001 to $279.99`
+- `Cancel order ORD-1043` (does not exist) or `Set HP-BLK-001 to -5 dollars` (not allowed)
+
+Every setting has a default. [agent/.env.example](agent/.env.example) lists them; set them as environment variables, for example `OLLAMA_MODEL=qwen3:30b npm run dev`.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Store, agent and UI together, rebuilding the agent and UI on change |
+| `npm test` | All tests. No Ollama needed |
+| `npm run build`, then `npm start` and `npm run start:agent` | Production build |
+| `docker compose up --build --scale agent=2` | Containers, with conversations stored in Postgres |
+
+To undo all changes to the store data, stop the server and delete `data/dynamic`.
+
+## Architecture
+
+```
+Browser: Angular admin (admin-ui/)
+   │  /api/*                     │  /agent/*
+   ▼                             ▼
+Store server (src/) ── proxy ──► Agent service (agent/) ──► Ollama (Qwen3)
+   ▲                             │         │
+   └───────── REST /api ─────────┘         └──► Postgres (optional, conversations)
+```
+
+The agent is a separate service that uses the store only through its public API.
+
+| Folder in `agent/src` | Responsibility |
+| --- | --- |
+| `domain/` | Business rules: status transitions, price limits, product lookup. No framework code |
+| `store/` | HTTP client for the store API |
+| `llm/` | Adapter that lets ADK use Ollama |
+| `agent/` | Instructions and tools |
+| `chat/` | Conversation turns, proposals, conversion of ADK events to the UI stream |
+| `http/` | Routes, request validation, error responses |
+
+### How a change is made
+
+1. The model picks an update tool and its arguments.
+2. The tool validates the request against current data. If it is invalid, the model explains why. If it is valid, the chat shows a card with the old and new values, and the turn ends.
+3. The administrator presses **Confirm**. The stored call runs again, the request is validated again, and it is applied only if it still matches the card.
+4. The reply comes from the tool, not the model, and the dashboard refreshes.
+
+### Design decisions
+
+- **The model can only propose.** A small local model will sometimes misread a request, so a person approves every write. This costs one click per change. It uses ADK's tool confirmation, which ties an approval to the original arguments and cannot be replayed.
+- **Rules are enforced in code, not in the prompt.** The store API accepts any status transition and negative prices, so `domain/` is the only safeguard for changes made through the chat.
+- **Cancelling uses `/cancel`, not `/status`**, because only the former returns items to stock.
+- **Writes are never retried.** If the store does not answer, the assistant says it cannot tell whether the change was saved.
+- **Prices need a SKU**, because prices belong to variants. For a product with several, the assistant is told to ask which one.
+- **Instances hold no conversation state** when `SESSION_DB_URL` is set, so the agent can run as several replicas.
+
+### Adding a capability
+
+Describe it with `defineReadTool` or `defineWriteTool` in `agent/src/agent/`. A write tool supplies only `plan()`, which returns the changes to show and how to apply them. Confirmation, staleness checks, error messages and the UI card come with it.
+
+## Operations
+
+- `GET /agent/health`: the process is up. `GET /agent/ready`: the store API and the model are available.
+- Logs are JSON. Every applied change is logged with its old and new value.
+- Each turn has a time limit, a cap on model calls, and a rate limit per client address. Idle conversations are deleted after two hours.
+
+## Known limitations
+
+- **There is no authentication.** Neither the store API nor the admin page had any, and the agent does not add it. Put both behind a login before exposing them, and replace `ADMIN_USER_ID` in `chat-service.ts` with the real user.
+- **The store server cannot be scaled out.** It keeps its data in JSON files. Only the agent service can run as several replicas.
+- **The manual controls are less strict than the chat.** The dashboard's status menu still allows any transition, as before, because the store API does.
+- **Shipping an order only changes its status.** It does not create a shipment record. Refunds are not supported.
+- **Rate limits and the one-turn-at-a-time check are per replica.**
+- **Reloading the page starts a new conversation.**
+- **Two order tests fail** (`should calculate order totals correctly`, `should update payment status to fully refunded`). They failed before this work, because of how the supplied store API calculates totals.
