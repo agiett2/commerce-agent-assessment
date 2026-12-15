@@ -1,8 +1,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-const SEED_DIR = path.join(__dirname, '../../data/seed');
-const DYNAMIC_DIR = path.join(__dirname, '../../data/dynamic');
+// DATA_DIR can be overridden so tests and containers never write to the checked-in data.
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '../../data');
+const SEED_DIR = path.join(DATA_DIR, 'seed');
+const DYNAMIC_DIR = path.join(DATA_DIR, 'dynamic');
 
 // Ensure data directories exist
 if (!fs.existsSync(SEED_DIR)) {

@@ -15,9 +15,9 @@ module.exports = {
   coverageReporters: ['text', 'lcov', 'html'],
   verbose: true,
   testTimeout: 10000,
+  // Points storage at a throwaway directory; must run before any module is imported
+  setupFiles: ['<rootDir>/jest.env.js'],
   setupFilesAfterEnv: ['<rootDir>/src/__tests__/setup.ts'],
   // Run tests serially to avoid state conflicts with shared JSON files
   maxWorkers: 1,
-  // Run tests in band (sequentially in the same process)
-  runInBand: true,
 };

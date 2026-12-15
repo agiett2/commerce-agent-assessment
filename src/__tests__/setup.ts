@@ -2,7 +2,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { resetAllStorageCaches } from '../utils/storage';
 
-const TEST_DATA_DIR = path.join(__dirname, '../../data/seed');
+if (!process.env.DATA_DIR) {
+  throw new Error('DATA_DIR must be set by jest.env.js: clearTestData() wipes the directory it points to');
+}
+const TEST_DATA_DIR = path.join(process.env.DATA_DIR, 'seed');
 
 // List of all data files used by the application
 const DATA_FILES = [
