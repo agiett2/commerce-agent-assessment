@@ -1,0 +1,123 @@
+import { type Context, FunctionTool } from '@google/adk';
+import type { z } from 'zod';
+import type { Change, Proposal } from '../chat/contract.js';
+import { RuleViolation } from '../domain/errors.js';
+import type { Logger } from '../logger.js';
+import { StoreApiError, StoreUnavailableError } from '../store/store-client.js';
+import type { ToolResult } from './tool-result.js';
+
+interface ToolDefinition<Schema extends z.ZodObject> {
+  name: string;
+  description: string;
+  parameters: Schema;
+}
+
+interface ReadToolDefinition<Schema extends z.ZodObject> extends ToolDefinition<Schema> {
+  read: (input: z.infer<Schema>) => Promise<unknown>;
+}
+
+/** A fully validated change that has not been made yet. */
+export interface ChangePlan {
+  title: string;
+  changes: Change[];
+  warnings?: string[];
+  /** Performs the write and returns a sentence describing what happened. */
+  apply: () => Promise<string>;
+}
+
+interface WriteToolDefinition<Schema extends z.ZodObject> extends ToolDefinition<Schema> {
+  /** Validates the request against current store data. Must not modify anything. */
+  plan: (input: z.infer<Schema>) => Promise<ChangePlan>;
+}
+
+export function defineReadTool<Schema extends z.ZodObject>(definition: ReadToolDefinition<Schema>, logger: Logger) {
+  return createTool(definition, logger, async (input) => ({ status: 'ok', data: await definition.read(input) }));
+}
+
+/**
+ * Defines a tool that modifies the store. Every write follows the same path:
+ *
+ * 1. The model calls the tool. The change is planned, shown to the administrator, and the turn ends.
+ * 2. The administrator decides. ADK calls the tool again with the original arguments.
+ * 3. The change is planned again from fresh data and applied only if it still matches what was shown.
+ *
+ * The model therefore can never write to the store by itself.
+ */
+export function defineWriteTool<Schema extends z.ZodObject>(definition: WriteToolDefinition<Schema>, logger: Logger) {
+  return createTool(definition, logger, async (input, context) => {
+    const approvalKey = `proposal:${context.functionCallId}`;
+    const decision = context.toolConfirmation;
+
+    if (decision && !decision.confirmed) {
+      return { status: 'declined', message: 'Okay, I left everything as it was.' };
+    }
+
+    const plan = await definition.plan(input);
+    const fingerprint = JSON.stringify(plan.changes);
+
+    if (!decision) {
+      const proposal: Omit<Proposal, 'id'> = {
+        title: plan.title,
+        changes: plan.changes,
+        warnings: plan.warnings ?? [],
+      };
+      context.state.set(approvalKey, fingerprint);
+      context.requestConfirmation({ hint: plan.title, payload: proposal });
+      context.actions.skipSummarization = true;
+      return {
+        status: 'awaiting_confirmation',
+        message: 'Not applied yet. The administrator must press Confirm on the card shown to them.',
+      };
+    }
+
+    if (context.state.get(approvalKey) !== fingerprint) {
+      throw new RuleViolation(
+        'STALE_PROPOSAL',
+        'The store data changed after I proposed this, so I did not apply it. Please ask again to see the current values.',
+      );
+    }
+
+    const message = await plan.apply();
+    logger.info({ tool: definition.name, title: plan.title, changes: plan.changes }, 'store change applied');
+    return { status: 'applied', message };
+  });
+}
+
+function createTool<Schema extends z.ZodObject>(
+  { name, description, parameters }: ToolDefinition<Schema>,
+  logger: Logger,
+  run: (input: z.infer<Schema>, context: Context) => Promise<ToolResult>,
+) {
+  return new FunctionTool({
+    name,
+    description,
+    parameters: parameters as z.ZodObject,
+    execute: async (input, context): Promise<ToolResult> => {
+      if (!context) throw new Error(`Tool ${name} was called without a context`);
+      try {
+        return await run(input as z.infer<Schema>, context);
+      } catch (error) {
+        const wasApproved = context.toolConfirmation?.confirmed === true;
+        return {
+          status: wasApproved ? 'failed' : 'error',
+          message: describeError(error, name, wasApproved, logger),
+        };
+      }
+    },
+  });
+}
+
+function describeError(error: unknown, tool: string, wasApproved: boolean, logger: Logger): string {
+  if (error instanceof RuleViolation) return error.message;
+  if (error instanceof StoreApiError) {
+    logger.warn({ tool, code: error.code, status: error.status }, 'store API rejected request');
+    return `The store refused this: ${error.message}.`;
+  }
+  logger.error({ tool, err: error }, 'tool failed');
+  if (error instanceof StoreUnavailableError) {
+    return wasApproved
+      ? 'The store API did not respond, so I cannot tell whether the change was saved. Please check before trying again.'
+      : 'The store API is not responding right now. Nothing was changed. Please try again shortly.';
+  }
+  return 'Something went wrong on my side. Please check the current values before trying again.';
+}
