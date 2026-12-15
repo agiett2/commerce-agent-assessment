@@ -33,3 +33,6 @@ coverage/
 *.tsbuildinfo
 
 data/dynamic/*
+
+# Angular cache
+.angular/
