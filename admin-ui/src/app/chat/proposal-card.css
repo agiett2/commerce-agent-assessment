@@ -1,0 +1,49 @@
+.card {
+  border-left: 4px solid #2177b0;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+h3 {
+  font-size: 1rem;
+  color: #2c3e50;
+  margin-bottom: 0.5rem;
+}
+
+.context {
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+  color: #555;
+}
+
+dt {
+  font-size: 0.8rem;
+  color: #666;
+}
+
+del {
+  color: #777;
+}
+
+ins {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.warning {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  color: #7a5200;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.decision {
+  margin-top: 0.75rem;
+  font-weight: 600;
+  color: #555;
+}

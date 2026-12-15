@@ -1,0 +1,65 @@
+.card {
+  margin-bottom: 1rem;
+}
+
+.error {
+  margin-bottom: 1rem;
+}
+
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.number,
+.total {
+  font-weight: 600;
+  color: #2c3e50;
+  font-size: 1.1rem;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: #666;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  background: #d4edda;
+  color: #155724;
+}
+
+.pending,
+.on_hold,
+.partially_refunded {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.confirmed {
+  background: #d1ecf1;
+  color: #0c5460;
+}
+
+.shipped,
+.partially_shipped {
+  background: #cce5ff;
+  color: #004085;
+}
+
+.cancelled,
+.refunded {
+  background: #f8d7da;
+  color: #721c24;
+}

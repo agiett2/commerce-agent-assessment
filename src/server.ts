@@ -1,5 +1,7 @@
 import express, { Request, Response, NextFunction } from 'express';
+import fs from 'fs';
 import path from 'path';
+import { createProxyMiddleware } from 'http-proxy-middleware';
 import productsRouter from './routes/products';
 import ordersRouter from './routes/orders';
 import promotionsRouter from './routes/promotions';
@@ -8,6 +10,27 @@ import { enableDynamicMode } from './utils/storage';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const AGENT_URL = process.env.AGENT_URL || 'http://localhost:3001';
+const ADMIN_UI_DIR = path.join(__dirname, '../admin-ui/dist');
+
+// Forward chat traffic to the agent service, so the browser only ever talks to one origin.
+// Must come before the body parsers, which would consume the request body.
+app.use(
+  createProxyMiddleware({
+    pathFilter: '/agent',
+    target: AGENT_URL,
+    xfwd: true,
+    on: {
+      error: (error, _req, res) => {
+        console.error('Agent service unreachable:', error.message);
+        if ('writeHead' in res && !res.headersSent) {
+          res.writeHead(502, { 'Content-Type': 'text/plain' });
+        }
+        res.end('The assistant is not running right now. Please try again later.');
+      },
+    },
+  })
+);
 
 // Middleware
 app.use(express.json({ limit: '10mb' }));
@@ -175,15 +198,16 @@ app.get('/', (req: Request, res: Response) => {
   res.sendFile(path.join(__dirname, '../public/index.html'));
 });
 
-// Admin route - enable dynamic mode and serve admin page
-app.get('/admin', (req: Request, res: Response) => {
-  // Enable dynamic mode for admin operations
+// Admin route - enable dynamic mode and serve the Angular admin app
+app.use('/admin', (req: Request, res: Response, next: NextFunction) => {
   enableDynamicMode();
-  res.sendFile(path.join(__dirname, '../public/admin.html'));
+  if (!fs.existsSync(path.join(ADMIN_UI_DIR, 'index.html'))) {
+    res.status(503).send('The admin UI has not been built yet. Run "npm run build:ui" and reload.');
+    return;
+  }
+  next();
 });
-
-// Serve admin static files
-app.use('/admin', express.static(path.join(__dirname, '../public/admin')));
+app.use('/admin', express.static(ADMIN_UI_DIR));
 
 // Middleware to enable dynamic mode for admin API operations
 // This must be before the API routes
