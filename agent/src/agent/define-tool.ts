@@ -19,6 +19,7 @@ interface ReadToolDefinition<Schema extends z.ZodObject> extends ToolDefinition<
 /** A fully validated change that has not been made yet. */
 export interface ChangePlan {
   title: string;
+  context?: string;
   changes: Change[];
   warnings?: string[];
   /** Performs the write and returns a sentence describing what happened. */
@@ -58,6 +59,7 @@ export function defineWriteTool<Schema extends z.ZodObject>(definition: WriteToo
     if (!decision) {
       const proposal: Omit<Proposal, 'id'> = {
         title: plan.title,
+        context: plan.context,
         changes: plan.changes,
         warnings: plan.warnings ?? [],
       };

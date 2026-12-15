@@ -12,7 +12,7 @@ describe('order rules', () => {
 
   it.each(['completed', 'cancelled', 'refunded', 'partially_refunded'] as const)('treats %s as final', (status) => {
     expect(allowedNextStatuses(status)).toEqual([]);
-    expect(() => assertTransition(buildOrder({ status }), 'pending')).toThrow('final status');
+    expect(() => assertTransition(buildOrder({ status }), 'pending')).toThrow('status is final');
   });
 
   it('lists the alternatives when a transition is not allowed', () => {
@@ -45,8 +45,8 @@ describe('price rules', () => {
 
   it('warns about free items and large changes only', () => {
     expect(priceWarnings(40, 0)).toEqual(['This makes the item free.']);
-    expect(priceWarnings(49.99, 4999)).toEqual([expect.stringContaining('increase')]);
-    expect(priceWarnings(40, 10)).toEqual(['This is a 75% decrease.']);
+    expect(priceWarnings(49.99, 4999)).toEqual([expect.stringContaining('% higher')]);
+    expect(priceWarnings(40, 10)).toEqual(['This is 75% lower than the current price.']);
     expect(priceWarnings(40, 49.99)).toEqual([]);
   });
 });

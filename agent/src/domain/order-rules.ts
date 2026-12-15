@@ -32,14 +32,14 @@ export function assertTransition(order: Order, next: OrderStatus): void {
   if (next === 'refunded' || next === 'partially_refunded') {
     throw new RuleViolation(
       'REFUND_NOT_SUPPORTED',
-      'Refunds move money, so they cannot be made by changing an order status here.',
+      'I cannot make refunds. They have to be handled outside this chat.',
     );
   }
   const allowed = allowedNextStatuses(order.status);
   if (!allowed.includes(next)) {
     const options = allowed.length
       ? `It can move to: ${allowed.map(humanize).join(', ')}.`
-      : `${humanize(order.status)} is a final status.`;
+      : 'That status is final.';
     throw new RuleViolation(
       'INVALID_TRANSITION',
       `Order ${order.orderNumber} is ${humanize(order.status)} and cannot become ${humanize(next)}. ${options}`,

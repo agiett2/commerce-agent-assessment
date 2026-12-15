@@ -28,14 +28,15 @@ export function createOrderTools(store: StoreClient, logger: Logger) {
     defineReadTool(
       {
         name: 'list_orders',
-        description: `List the most recent orders (at most ${MAX_LISTED_ORDERS}), optionally filtered by status or customer email.`,
+        description: `List up to ${MAX_LISTED_ORDERS} orders, optionally filtered by status or customer email. To find the newest or oldest order, choose the sort and take the first result.`,
         parameters: z.object({
           status: z.enum(ORDER_STATUSES).optional(),
+          sort: z.enum(['newest_first', 'oldest_first']).optional().describe('Default: newest_first'),
           customerEmail: z.string().optional().describe('Full or partial email address'),
         }),
-        read: async (filter) => {
-          const page = await store.listOrders({ ...filter, limit: MAX_LISTED_ORDERS });
-          return { totalMatches: page.pagination.totalItems, orders: page.data.map(summarize) };
+        read: async ({ sort = 'newest_first', ...filter }) => {
+          const page = await store.listOrders({ ...filter, oldestFirst: sort === 'oldest_first', limit: MAX_LISTED_ORDERS });
+          return { totalMatches: page.pagination.totalItems, sort, orders: page.data.map(summarize) };
         },
       },
       logger,
@@ -57,6 +58,7 @@ export function createOrderTools(store: StoreClient, logger: Logger) {
           const isCancellation = input.status === 'cancelled';
           return {
             title: isCancellation ? `Cancel order ${order.orderNumber}` : `Update order ${order.orderNumber}`,
+            context: `${order.customerEmail}, ${formatPrice(order.grandTotal)}, placed ${dateOf(order)}`,
             changes: [{ field: 'Status', from: humanize(order.status), to: humanize(input.status) }],
             warnings: statusWarnings(order, input.status),
             apply: async () => {
@@ -89,6 +91,10 @@ function statusWarnings(order: Order, next: OrderStatus): string[] {
   return isShipping && order.paymentStatus !== 'paid' ? [`Payment is still ${humanize(order.paymentStatus)}.`] : [];
 }
 
+function dateOf(order: Order): string {
+  return order.createdAt.slice(0, 10);
+}
+
 /** Only what the model needs: full orders waste context and expose customer addresses. */
 function summarize(order: Order) {
   return {
@@ -97,7 +103,7 @@ function summarize(order: Order) {
     paymentStatus: order.paymentStatus,
     customerEmail: order.customerEmail,
     total: formatPrice(order.grandTotal),
-    createdAt: order.createdAt,
+    placedOn: dateOf(order),
     items: order.lineItems.map(({ quantity, name, variantName, sku }) =>
       `${quantity} x ${name}${variantName ? ` (${variantName})` : ''} [${sku}]`,
     ),

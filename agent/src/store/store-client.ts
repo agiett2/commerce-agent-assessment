@@ -53,8 +53,16 @@ export class StoreClient {
     }
   }
 
-  listOrders(filter: { status?: OrderStatus; customerEmail?: string; limit: number }): Promise<Page<Order>> {
-    return this.get('/api/orders', { ...filter, sortBy: 'createdAt', sortOrder: 'desc' });
+  listOrders({
+    oldestFirst = false,
+    ...filter
+  }: {
+    status?: OrderStatus;
+    customerEmail?: string;
+    oldestFirst?: boolean;
+    limit: number;
+  }): Promise<Page<Order>> {
+    return this.get('/api/orders', { ...filter, sortBy: 'createdAt', sortOrder: oldestFirst ? 'asc' : 'desc' });
   }
 
   /** Not for cancelling: only {@link cancelOrder} returns items to stock. */

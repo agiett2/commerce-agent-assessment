@@ -14,6 +14,8 @@ export interface Change {
 export interface Proposal {
   id: string;
   title: string;
+  /** Facts that help the administrator notice that the wrong record was picked. */
+  context?: string;
   changes: Change[];
   warnings: string[];
 }

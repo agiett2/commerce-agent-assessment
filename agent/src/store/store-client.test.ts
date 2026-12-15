@@ -9,6 +9,17 @@ describe('StoreClient', () => {
     expect(requests[0]?.url).toBe('/api/orders/number/ORD-1');
   });
 
+  it('lists orders in the requested order, newest first by default', async () => {
+    const { url, requests } = await startStub((res) => res.end('{"success":true,"data":{"data":[]}}'));
+    const client = new StoreClient({ baseUrl: url });
+    await client.listOrders({ limit: 5 });
+    await client.listOrders({ limit: 5, status: 'pending', oldestFirst: true });
+    expect(requests.map((request) => request.url)).toEqual([
+      '/api/orders?limit=5&sortBy=createdAt&sortOrder=desc',
+      '/api/orders?limit=5&status=pending&sortBy=createdAt&sortOrder=asc',
+    ]);
+  });
+
   it('returns undefined for an order that does not exist', async () => {
     const { url } = await startStub((res) =>
       res.writeHead(404).end('{"success":false,"error":{"code":"ORDER_NOT_FOUND","message":"Order not found"}}'),

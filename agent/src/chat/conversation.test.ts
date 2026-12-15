@@ -51,6 +51,7 @@ describe('a conversation with the agent', () => {
         {
           id: expect.any(String),
           title: 'Cancel order ORD-1001',
+          context: 'jane@example.com, $99.00, placed 2026-01-01',
           changes: [{ field: 'Status', from: 'pending', to: 'cancelled' }],
           warnings: [expect.stringContaining('cannot be undone'), expect.stringContaining('does not issue a refund')],
         },
@@ -153,7 +154,7 @@ describe('a conversation with the agent', () => {
       ['a negative price', { name: 'update_product_price', args: { sku: 'SKU-001', price: -5 } }, 'cannot be negative'],
       ['an unknown SKU', { name: 'update_product_price', args: { sku: 'SKU-00', price: 5 } }, 'No product has the SKU'],
       ['a forbidden transition', { name: 'update_order_status', args: { orderNumber: '1001', status: 'delivered' } }, 'cannot become delivered'],
-      ['a refund', { name: 'update_order_status', args: { orderNumber: '1001', status: 'refunded' } }, 'Refunds move money'],
+      ['a refund', { name: 'update_order_status', args: { orderNumber: '1001', status: 'refunded' } }, 'cannot make refunds'],
     ])('gives the model a clear reason for %s', async (_, call, reason) => {
       llm.willCall(call).willSay('An explanation');
       const { proposals, text } = await say('Do it');

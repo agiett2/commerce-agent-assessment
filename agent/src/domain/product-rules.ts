@@ -29,7 +29,7 @@ export function priceWarnings(current: number, next: number): string[] {
   if (next === 0) return ['This makes the item free.'];
   if (current > 0 && Math.abs(next - current) / current > LARGE_CHANGE_RATIO) {
     const percent = Math.round((Math.abs(next - current) / current) * 100);
-    return [`This is a ${percent}% ${next > current ? 'increase' : 'decrease'}.`];
+    return [`This is ${percent}% ${next > current ? 'higher' : 'lower'} than the current price.`];
   }
   return [];
 }
