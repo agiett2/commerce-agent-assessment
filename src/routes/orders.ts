@@ -37,11 +37,19 @@ function generateOrderNumber(): string {
   return `ORD-${orderNumberCounter}`;
 }
 
-// Helper to calculate order totals
+// Round to whole cents, so floating-point noise never reaches a total or a comparison
+function roundMoney(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
+
+// Helper to calculate order totals.
+// A line's totalPrice includes its tax, so the subtotal is built from the price before tax.
 function calculateOrderTotals(lineItems: OrderLineItem[], discountTotal: number, shippingTotal: number) {
-  const subtotal = lineItems.reduce((sum, item) => sum + item.totalPrice, 0);
-  const taxTotal = lineItems.reduce((sum, item) => sum + item.tax, 0);
-  const grandTotal = subtotal - discountTotal + shippingTotal + taxTotal;
+  const subtotal = roundMoney(
+    lineItems.reduce((sum, item) => sum + item.unitPrice * item.quantity - item.discount, 0)
+  );
+  const taxTotal = roundMoney(lineItems.reduce((sum, item) => sum + item.tax, 0));
+  const grandTotal = roundMoney(subtotal - discountTotal + shippingTotal + taxTotal);
   return { subtotal, taxTotal, grandTotal };
 }
 
@@ -1052,7 +1060,10 @@ router.post(
     const existingRefunds = refundsStorage.find((r) => r.orderId === order.id);
     const alreadyRefunded = existingRefunds.reduce((sum, r) => sum + r.totalRefund, 0);
 
-    if (alreadyRefunded + totalRefund > order.grandTotal) {
+    const totalRefunded = roundMoney(alreadyRefunded + totalRefund);
+    const orderTotal = roundMoney(order.grandTotal);
+
+    if (totalRefunded > orderTotal) {
       throw ApiError.badRequest(ErrorCode.REFUND_EXCEEDS_ORDER, {
         orderTotal: order.grandTotal,
         alreadyRefunded,
@@ -1089,11 +1100,10 @@ router.post(
     });
 
     // Update order payment status
-    const totalRefunded = alreadyRefunded + totalRefund;
     let paymentStatus: PaymentStatus = order.paymentStatus;
     let orderStatus: OrderStatus = order.status;
 
-    if (totalRefunded >= order.grandTotal) {
+    if (totalRefunded >= orderTotal) {
       paymentStatus = 'refunded';
       orderStatus = 'refunded';
     } else if (totalRefunded > 0) {

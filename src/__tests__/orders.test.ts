@@ -80,6 +80,17 @@ describe('Orders API', () => {
       expect(response.body.data.grandTotal).toBe(150.39); // 130 + 10.4 + 9.99
     });
 
+    it('should apply line discounts once and tax once', async () => {
+      const response = await createOrder({
+        lineItems: [
+          { productId: 'p1', variantId: 'v1', name: 'Item 1', quantity: 2, unitPrice: 50, discount: 10, tax: 8 },
+        ],
+      });
+
+      expect(response.body.data.subtotal).toBe(90); // (50*2) - 10
+      expect(response.body.data.grandTotal).toBe(98); // 90 + 8
+    });
+
     it('should fail when missing required fields', async () => {
       const response = await request(app)
         .post('/api/orders')
@@ -582,6 +593,26 @@ describe('Orders API', () => {
       const orderRes = await request(app).get(`/api/orders/${orderId}`);
       expect(orderRes.body.data.paymentStatus).toBe('refunded');
       expect(orderRes.body.data.status).toBe('refunded');
+    });
+
+    it('should reach fully refunded through several partial refunds', async () => {
+      const createRes = await createOrder({
+        paymentStatus: 'paid',
+        lineItems: [
+          { productId: 'p1', variantId: 'v1', name: 'Item 1', quantity: 3, unitPrice: 19.99, discount: 5, tax: 4.4 },
+        ],
+      });
+      const order = createRes.body.data;
+
+      for (let i = 0; i < 3; i++) {
+        await request(app)
+          .post(`/api/orders/${order.id}/refunds`)
+          .send({ reason: 'One at a time', lineItems: [{ lineItemId: order.lineItems[0].id, quantity: 1 }] })
+          .expect(201);
+      }
+
+      const orderRes = await request(app).get(`/api/orders/${order.id}`);
+      expect(orderRes.body.data.paymentStatus).toBe('refunded');
     });
 
     it('should not refund unpaid orders', async () => {

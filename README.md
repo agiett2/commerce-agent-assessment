@@ -86,4 +86,3 @@ Describe it with `defineReadTool` or `defineWriteTool` in `agent/src/agent/`. A 
 - **Shipping an order only changes its status.** It does not create a shipment record. Refunds are not supported.
 - **Rate limits and the one-turn-at-a-time check are per replica.**
 - **Reloading the page starts a new conversation.**
-- **Two order tests fail** (`should calculate order totals correctly`, `should update payment status to fully refunded`). They failed before this work, because of how the supplied store API calculates totals.
