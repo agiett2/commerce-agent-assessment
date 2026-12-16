@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildOrder, buildProduct, FakeStore } from '../testing/fake-store.js';
-import { allowedNextStatuses, assertTransition, normalizeOrderNumber } from './rules/order.rules.js';
+import { allowedNextStatuses, assertTransition, normalizeOrderNumber, restocksOnCancel } from './rules/order.rules.js';
 import { findProduct, findVariantBySku } from './services/product-lookup.service.js';
 import { assertPrice, normalizeDescription, priceWarnings } from './rules/product.rules.js';
 
@@ -23,6 +23,16 @@ describe('order rules', () => {
 
   it('points out when the order already has the status', () => {
     expect(() => assertTransition(buildOrder({ status: 'cancelled' }), 'cancelled')).toThrow('already cancelled');
+  });
+
+  it.each([
+    ['pending', 'unfulfilled', true],
+    ['shipped', 'unfulfilled', false],
+    ['shipped', 'fulfilled', false],
+    ['partially_shipped', 'unfulfilled', false],
+    ['partially_shipped', 'partially_fulfilled', true],
+  ] as const)('for a cancelled %s order that is %s, restocking is %s', (status, fulfillmentStatus, expected) => {
+    expect(restocksOnCancel(buildOrder({ status, fulfillmentStatus }))).toBe(expected);
   });
 
   it.each(['ORD-1043', 'ord-1043', 'ORD 1043', '#1043', ' 1043 '])('understands %j as an order number', (input) => {

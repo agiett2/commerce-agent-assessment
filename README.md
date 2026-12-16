@@ -65,7 +65,7 @@ In `agent/src` and `admin-ui/src/app`, each feature groups its files by type, an
 
 - **The model can only propose.** A small local model will sometimes misread a request, so a person approves every write. This costs one click per change. It uses ADK's tool confirmation, which ties an approval to the original arguments and cannot be replayed.
 - **Rules are enforced in code, not in the prompt.** The store API accepts any status transition and negative prices, so `domain/` is the only safeguard for changes made through the chat.
-- **Cancelling uses `/cancel`, not `/status`**, because only the former returns items to stock.
+- **Cancelling uses `/cancel`, not `/status`**, because only the former can return items to stock. Orders already marked as shipped are cancelled without restocking.
 - **Writes are never retried.** If the store does not answer, the assistant says it cannot tell whether the change was saved.
 - **Prices need a SKU**, because prices belong to variants. For a product with several, the assistant is told to ask which one.
 - **Instances hold no conversation state** when `SESSION_DB_URL` is set, so the agent can run as several replicas.
@@ -85,6 +85,6 @@ Describe it with `defineReadTool` or `defineWriteTool` (from `agent/src/agent/ut
 - **There is no authentication.** Neither the store API nor the admin page had any, and the agent does not add it. Put both behind a login before exposing them, and replace `ADMIN_USER_ID` in `chat.service.ts` with the real user.
 - **The store server cannot be scaled out.** It keeps its data in JSON files. Only the agent service can run as several replicas.
 - **The manual controls are less strict than the chat.** The dashboard's status menu still allows any transition, as before, because the store API does.
-- **Shipping an order only changes its status.** It does not create a shipment record. Refunds are not supported.
+- **Shipping an order only changes its status.** It does not create a shipment record, so cancelling a partially shipped order without one restocks nothing and the stock must be adjusted by hand. Refunds are not supported.
 - **Rate limits and the one-turn-at-a-time check are per replica.**
 - **Reloading the page starts a new conversation.**

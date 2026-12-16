@@ -67,10 +67,20 @@ describe('a conversation with the agent', () => {
       const { proposals } = await say('Cancel order ORD-1001');
       const reply = await decide(proposals[0], true);
 
-      expect(store.writes).toEqual(['cancel order-1']);
+      expect(store.writes).toEqual(['cancel order-1 and restock']);
       expect(reply.text).toBe('Done. Order ORD-1001 is now cancelled (was pending).');
       expect(reply.storeChanged).toBe(true);
       expect(llm.requests).toHaveLength(1);
+    });
+
+    it('does not return items to stock when cancelling an order that was marked as shipped', async () => {
+      llm.willCall({ name: 'update_order_status', args: { orderNumber: 'ORD-1001', status: 'shipped' } });
+      await decide((await say('Ship ORD-1001')).proposals[0], true);
+      llm.willCall(cancelCall);
+      const { proposals } = await say('Now cancel it');
+      expect(proposals[0]?.warnings[0]).toContain('no items go back into stock');
+      await decide(proposals[0], true);
+      expect(store.writes).toEqual(['status order-1 shipped', 'cancel order-1']);
     });
 
     it('updates the price of exactly the requested SKU', async () => {
@@ -198,7 +208,7 @@ describe('a conversation with the agent', () => {
       expect(proposals).toHaveLength(2);
       await decide(proposals[0], false);
       await decide(proposals[1], true);
-      expect(store.writes).toEqual(['cancel order-2']);
+      expect(store.writes).toEqual(['cancel order-2 and restock']);
     });
 
     it('explains the invalid ones next to the valid proposals', async () => {

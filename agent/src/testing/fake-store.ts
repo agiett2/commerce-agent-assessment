@@ -26,8 +26,8 @@ export class FakeStore extends StoreClient {
     return Object.assign(this.orders.find(({ id }) => id === orderId)!, { status });
   }
 
-  override async cancelOrder(orderId: string): Promise<Order> {
-    this.recordWrite(`cancel ${orderId}`);
+  override async cancelOrder(orderId: string, { restockItems }: { restockItems: boolean }): Promise<Order> {
+    this.recordWrite(`cancel ${orderId}${restockItems ? ' and restock' : ''}`);
     return Object.assign(this.orders.find(({ id }) => id === orderId)!, { status: 'cancelled' });
   }
 

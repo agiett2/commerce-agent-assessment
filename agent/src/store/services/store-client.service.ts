@@ -65,13 +65,13 @@ export class StoreClient {
     return this.get('/api/orders', { ...filter, sortBy: 'createdAt', sortOrder: oldestFirst ? 'asc' : 'desc' });
   }
 
-  /** Not for cancelling: only {@link cancelOrder} returns items to stock. */
+  /** Not for cancelling: only {@link cancelOrder} can return items to stock. */
   updateOrderStatus(orderId: string, status: OrderStatus, reason?: string): Promise<Order> {
     return this.write('POST', `/api/orders/${orderId}/status`, { status, reason });
   }
 
-  cancelOrder(orderId: string, reason?: string): Promise<Order> {
-    return this.write('POST', `/api/orders/${orderId}/cancel`, { reason });
+  cancelOrder(orderId: string, { restockItems, reason }: { restockItems: boolean; reason?: string }): Promise<Order> {
+    return this.write('POST', `/api/orders/${orderId}/cancel`, { restockItems, reason });
   }
 
   /** Matches name, description and SKU. */

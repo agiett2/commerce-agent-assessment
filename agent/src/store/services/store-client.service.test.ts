@@ -33,7 +33,7 @@ describe('StoreClient', () => {
         '{"success":false,"error":{"code":"INVALID_ORDER_STATUS","message":"Invalid","details":{"message":"Cannot cancel completed orders"}}}',
       ),
     );
-    const error = await new StoreClient({ baseUrl: url }).cancelOrder('1').catch((e: unknown) => e);
+    const error = await new StoreClient({ baseUrl: url }).cancelOrder('1', { restockItems: true }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(StoreApiError);
     expect(error).toMatchObject({ code: 'INVALID_ORDER_STATUS', message: 'Cannot cancel completed orders' });
   });
@@ -49,8 +49,9 @@ describe('StoreClient', () => {
 
   it('never retries writes', async () => {
     const { url, requests } = await startStub((res) => res.writeHead(503).end('{}'));
-    await expect(new StoreClient({ baseUrl: url }).cancelOrder('1')).rejects.toThrow(StoreUnavailableError);
+    await expect(new StoreClient({ baseUrl: url }).cancelOrder('1', { restockItems: true })).rejects.toThrow(StoreUnavailableError);
     expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ url: '/api/orders/1/cancel', body: { restockItems: true } });
   });
 
   it('reports a timeout as unavailable', async () => {

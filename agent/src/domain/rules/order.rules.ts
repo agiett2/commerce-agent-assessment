@@ -47,6 +47,16 @@ export function assertTransition(order: Order, next: OrderStatus): void {
   }
 }
 
+/**
+ * Whether cancelling should return items to stock. The store API returns every item that has no
+ * recorded shipment, but changing a status to shipped records none, so it would also return items
+ * that have already left the warehouse.
+ */
+export function restocksOnCancel({ status, fulfillmentStatus }: Order): boolean {
+  if (status === 'shipped') return false;
+  return status !== 'partially_shipped' || fulfillmentStatus !== 'unfulfilled';
+}
+
 /** Accepts "ORD-1043", "ord 1043", "#1043" and "1043". */
 export function normalizeOrderNumber(input: string): string {
   const match = /^\s*(?:ORD[-\s]?|#)?(\d+)\s*$/i.exec(input);

@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { RuleViolation } from '../../domain/models/errors.model.js';
-import { allowedNextStatuses, assertTransition, humanize, normalizeOrderNumber } from '../../domain/rules/order.rules.js';
+import {
+  allowedNextStatuses,
+  assertTransition,
+  humanize,
+  normalizeOrderNumber,
+  restocksOnCancel,
+} from '../../domain/rules/order.rules.js';
 import { formatPrice } from '../../domain/rules/product.rules.js';
 import type { Logger } from '../../logger.js';
 import type { StoreClient } from '../../store/services/store-client.service.js';
@@ -62,7 +68,7 @@ export function createOrderTools(store: StoreClient, logger: Logger) {
             changes: [{ field: 'Status', from: humanize(order.status), to: humanize(input.status) }],
             warnings: statusWarnings(order, input.status),
             apply: async () => {
-              if (isCancellation) await store.cancelOrder(order.id, input.reason);
+              if (isCancellation) await store.cancelOrder(order.id, { restockItems: restocksOnCancel(order), reason: input.reason });
               else await store.updateOrderStatus(order.id, input.status, input.reason);
               return `Done. Order ${order.orderNumber} is now ${humanize(input.status)} (was ${humanize(order.status)}).`;
             },
@@ -83,7 +89,10 @@ async function requireOrder(store: StoreClient, input: string): Promise<Order> {
 
 function statusWarnings(order: Order, next: OrderStatus): string[] {
   if (next === 'cancelled') {
-    const warnings = ['This cannot be undone. Unshipped items go back into stock.'];
+    const stock = restocksOnCancel(order)
+      ? 'Unshipped items go back into stock.'
+      : `The order is already ${humanize(order.status)}, so no items go back into stock. Adjust the stock by hand if needed.`;
+    const warnings = [`This cannot be undone. ${stock}`];
     if (order.paymentStatus === 'paid') warnings.push('The customer has paid. Cancelling does not issue a refund.');
     return warnings;
   }
