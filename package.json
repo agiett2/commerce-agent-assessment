@@ -19,6 +19,7 @@
     "test:store": "jest",
     "test:agent": "npm test -w agent",
     "test:ui": "npm test -w admin-ui",
+    "eval": "npm run eval -w agent --",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage"
   },

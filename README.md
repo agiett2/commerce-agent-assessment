@@ -25,6 +25,7 @@ Every setting has a default. [agent/.env.example](agent/.env.example) lists them
 | --- | --- |
 | `npm run dev` | Store, agent and UI together, rebuilding the agent and UI on change |
 | `npm test` | All tests. No Ollama needed |
+| `npm run eval` | Typical requests against the real model, with a temporary copy of the store. Fails on any wrong confirmation card, or below a 90% pass rate. `npm run eval -- --runs 5 --only price` runs part of it |
 | `npm run build`, then `npm start` and `npm run start:agent` | Production build |
 | `docker compose up --build --scale agent=2` | Containers, with conversations stored in Postgres |
 
