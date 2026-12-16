@@ -52,6 +52,8 @@ The agent is a separate service that uses the store only through its public API.
 | `chat/` | Conversation turns, proposals, conversion of ADK events to the UI stream |
 | `http/` | Routes, request validation, error responses |
 
+In `agent/src` and `admin-ui/src/app`, each feature groups its files by type, and the file name repeats the type: `services/chat.service.ts`, `models/contract.model.ts`, `components/chat-panel/chat-panel.component.ts`. Tests sit next to the file they cover, or at the feature's root when they cover all of it.
+
 ### How a change is made
 
 1. The model picks an update tool and its arguments.
@@ -70,7 +72,7 @@ The agent is a separate service that uses the store only through its public API.
 
 ### Adding a capability
 
-Describe it with `defineReadTool` or `defineWriteTool` in `agent/src/agent/tools/`. A write tool supplies only `plan()`, which returns the changes to show and how to apply them. Confirmation, staleness checks, error messages and the UI card come with it.
+Describe it with `defineReadTool` or `defineWriteTool` (from `agent/src/agent/utils/define-tool.util.ts`) in a `*.tool.ts` file in `agent/src/agent/tools/`. A write tool supplies only `plan()`, which returns the changes to show and how to apply them. Confirmation, staleness checks, error messages and the UI card come with it.
 
 ## Operations
 
@@ -80,7 +82,7 @@ Describe it with `defineReadTool` or `defineWriteTool` in `agent/src/agent/tools
 
 ## Known limitations
 
-- **There is no authentication.** Neither the store API nor the admin page had any, and the agent does not add it. Put both behind a login before exposing them, and replace `ADMIN_USER_ID` in `chat-service.ts` with the real user.
+- **There is no authentication.** Neither the store API nor the admin page had any, and the agent does not add it. Put both behind a login before exposing them, and replace `ADMIN_USER_ID` in `chat.service.ts` with the real user.
 - **The store server cannot be scaled out.** It keeps its data in JSON files. Only the agent service can run as several replicas.
 - **The manual controls are less strict than the chat.** The dashboard's status menu still allows any transition, as before, because the store API does.
 - **Shipping an order only changes its status.** It does not create a shipment record. Refunds are not supported.

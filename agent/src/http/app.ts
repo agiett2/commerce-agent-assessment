@@ -2,13 +2,13 @@ import { createUIMessageStream, pipeUIMessageStreamToResponse } from 'ai';
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
-import type { ChatService } from '../chat/chat-service.js';
-import type { ChatMessage } from '../chat/models/contract.js';
-import { ChatError } from '../chat/models/errors.js';
-import { AgentRunError, toUiStream } from '../chat/ui-stream.js';
-import { LLM_UNAVAILABLE } from '../llm/ollama-llm.js';
+import type { ChatService } from '../chat/services/chat.service.js';
+import type { ChatMessage } from '../chat/models/contract.model.js';
+import { ChatError } from '../chat/models/errors.model.js';
+import { AgentRunError, toUiStream } from '../chat/utils/ui-stream.util.js';
+import { LLM_UNAVAILABLE } from '../llm/services/ollama-llm.service.js';
 import type { Logger } from '../logger.js';
-import { parseChatRequest } from './chat-request.js';
+import { parseChatRequest } from './models/chat-request.model.js';
 
 export interface AppDependencies {
   chat: ChatService;

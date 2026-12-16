@@ -1,12 +1,12 @@
 import { type BaseSessionService, DatabaseSessionService, InMemorySessionService, LogLevel, setLogLevel } from '@google/adk';
-import { createStoreAgent } from './agent/store-agent.js';
-import { ChatService } from './chat/chat-service.js';
-import { startSessionCleaner } from './chat/session-cleaner.js';
+import { createStoreAgent } from './agent/store.agent.js';
+import { ChatService } from './chat/services/chat.service.js';
+import { startSessionCleaner } from './chat/services/session-cleaner.service.js';
 import { type Config, loadConfig } from './config.js';
 import { createApp } from './http/app.js';
-import { OllamaLlm } from './llm/ollama-llm.js';
+import { OllamaLlm } from './llm/services/ollama-llm.service.js';
 import { createLogger } from './logger.js';
-import { StoreClient } from './store/store-client.js';
+import { StoreClient } from './store/services/store-client.service.js';
 
 const SHUTDOWN_GRACE_MS = 10_000;
 

@@ -1,5 +1,5 @@
-import { StoreClient } from '../store/store-client.js';
-import type { Order, OrderStatus, Page, Product, ProductVariant } from '../store/types.js';
+import { StoreClient } from '../store/services/store-client.service.js';
+import type { Order, OrderStatus, Page, Product, ProductVariant } from '../store/models/store.model.js';
 
 /** In-memory store that is as permissive as the real API: it accepts any status and any price. */
 export class FakeStore extends StoreClient {

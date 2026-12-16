@@ -1,0 +1,70 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Component, inject, signal } from '@angular/core';
+import { ORDER_STATUSES, type Order, type OrderStatus } from '../../../store/models/store.model';
+import { describeError, StoreService } from '../../../store/services/store.service';
+
+@Component({
+  selector: 'app-orders-panel',
+  imports: [CurrencyPipe, DatePipe],
+  template: `
+    <h2>Recent Orders</h2>
+    @if (updateError(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+    @if (orders.hasValue()) {
+      @for (order of orders.value(); track order.id) {
+        <article class="card">
+          <div class="heading">
+            <span class="number">{{ order.orderNumber }}</span>
+            <select
+              #statusSelect
+              class="status {{ order.status }}"
+              [attr.aria-label]="'Status of ' + order.orderNumber"
+              (change)="updateStatus(order, statusSelect)"
+            >
+              @for (status of statuses; track status) {
+                <option [value]="status" [selected]="status === order.status">{{ status }}</option>
+              }
+            </select>
+          </div>
+          <div class="details">
+            <div>
+              <strong>Customer:</strong> {{ order.customerEmail }}<br />
+              <strong>Date:</strong> {{ order.createdAt | date: 'short' }}
+            </div>
+            <div>
+              <strong>Items:</strong> {{ order.lineItems.length }} item(s)<br />
+              <strong>Total:</strong> <span class="total">{{ order.grandTotal | currency }}</span>
+            </div>
+          </div>
+        </article>
+      } @empty {
+        <p class="notice">No orders found</p>
+      }
+    } @else if (orders.error()) {
+      <p class="error" role="alert">Failed to load orders. {{ describeError(orders.error()) }}</p>
+    } @else {
+      <p class="notice">Loading orders...</p>
+    }
+  `,
+  styleUrl: './orders-panel.component.css',
+})
+export class OrdersPanel {
+  private readonly store = inject(StoreService);
+
+  protected readonly statuses = ORDER_STATUSES;
+  protected readonly describeError = describeError;
+  protected readonly orders = this.store.orders;
+  protected readonly updateError = signal('');
+
+  protected async updateStatus(order: Order, select: HTMLSelectElement): Promise<void> {
+    this.updateError.set('');
+    try {
+      await this.store.updateOrderStatus(order.id, select.value as OrderStatus);
+    } catch (error) {
+      select.value = order.status;
+      this.updateError.set(`Failed to update ${order.orderNumber}. ${describeError(error)}`);
+    }
+    this.store.reload();
+  }
+}

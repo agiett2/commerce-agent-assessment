@@ -1,14 +1,14 @@
 import { InMemorySessionService } from '@google/adk';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createStoreAgent } from '../agent/store-agent.js';
+import { createStoreAgent } from '../agent/store.agent.js';
 import { createLogger } from '../logger.js';
-import { StoreUnavailableError } from '../store/store-client.js';
+import { StoreUnavailableError } from '../store/services/store-client.service.js';
 import { buildOrder, FakeStore } from '../testing/fake-store.js';
 import { ScriptedLlm } from '../testing/scripted-llm.js';
-import { type ChatInput, ChatService } from './chat-service.js';
-import type { Proposal } from './models/contract.js';
-import { isApproval } from './typed-approval.js';
-import { toUiStream } from './ui-stream.js';
+import { type ChatInput, ChatService } from './services/chat.service.js';
+import type { Proposal } from './models/contract.model.js';
+import { isApproval } from './utils/typed-approval.util.js';
+import { toUiStream } from './utils/ui-stream.util.js';
 
 const SESSION = 'session-1';
 

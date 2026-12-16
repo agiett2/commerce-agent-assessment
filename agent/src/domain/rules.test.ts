@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildOrder, buildProduct, FakeStore } from '../testing/fake-store.js';
-import { allowedNextStatuses, assertTransition, normalizeOrderNumber } from './order-rules.js';
-import { findProduct, findVariantBySku } from './product-lookup.js';
-import { assertPrice, normalizeDescription, priceWarnings } from './product-rules.js';
+import { allowedNextStatuses, assertTransition, normalizeOrderNumber } from './rules/order.rules.js';
+import { findProduct, findVariantBySku } from './services/product-lookup.service.js';
+import { assertPrice, normalizeDescription, priceWarnings } from './rules/product.rules.js';
 
 describe('order rules', () => {
   it('allows the lifecycle from the assignment: pending to shipped to cancelled', () => {
