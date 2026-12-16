@@ -68,12 +68,29 @@ In `agent/src` and `admin-ui/src/app`, each feature groups its files by type, an
 - **Rules are enforced in code, not in the prompt.** The store API accepts any status transition and negative prices, so `domain/` is the only safeguard for changes made through the chat.
 - **Cancelling uses `/cancel`, not `/status`**, because only the former can return items to stock. Orders already marked as shipped are cancelled without restocking.
 - **Writes are never retried.** If the store does not answer, the assistant says it cannot tell whether the change was saved.
+- **Price arithmetic is done in code.** For "10% off", the model passes on the number and the direction, and the tool works out the price. Any negative number is refused with a hint instead of being read as a discount.
 - **Prices need a SKU**, because prices belong to variants. For a product with several, the assistant is told to ask which one.
 - **Instances hold no conversation state** when `SESSION_DB_URL` is set, so the agent can run as several replicas.
 
 ### Adding a capability
 
 Describe it with `defineReadTool` or `defineWriteTool` (from `agent/src/agent/utils/define-tool.util.ts`) in a `*.tool.ts` file in `agent/src/agent/tools/`. A write tool supplies only `plan()`, which returns the changes to show and how to apply them. Confirmation, staleness checks, error messages and the UI card come with it.
+
+## Evals
+
+The unit tests script the model, so they prove the rules but not how Qwen3 behaves. `npm run eval` sends 26 typical requests through the real model, agent and store API. It compares the confirmation cards exactly, because a wrong card is the costly mistake: someone may approve it.
+
+Results for `qwen3:8b`, five runs per request:
+
+| | Before | After |
+| --- | --- | --- |
+| Passed | 86 of 130 (66%) | 130 of 130 |
+| Wrong cards | 15 | 0 |
+| Median time per turn | 0.9 s | 1.2 s |
+
+The first version proposed a price of $5.00 for "Take $5 off GC-25", and asked for permission instead of showing the card for "Cancel the oldest pending order". Rewording the tool descriptions fixed some requests and broke others. What worked for prices was moving the arithmetic into the tool, and asking for the number before its meaning so that a minus sign is not lost. Oldest and newest orders needed a prompt rule and an example.
+
+The agent was improved against these same requests, so expect a lower score on new ones. When a request goes wrong, add it to `agent/src/evals/scenarios.ts` first.
 
 ## Operations
 
@@ -88,5 +105,6 @@ Describe it with `defineReadTool` or `defineWriteTool` (from `agent/src/agent/ut
 - **The manual controls are less strict than the chat.** The dashboard's status menu still allows any transition, as before, because the store API does.
 - **Shipping an order only changes its status.** It does not create a shipment record, so cancelling a partially shipped order without one restocks nothing and the stock must be adjusted by hand. Refunds are not supported.
 - **A change made at the same moment can be overwritten.** The data is checked again just before a write, but the store API has no conditional updates to rule out a change in between.
+- **A negative price in words can be misread.** "Set it to -3" is refused, but "make it cost minus 3 dollars" is proposed as $3 off. The card shows the resulting price.
 - **Rate limits and the one-turn-at-a-time check are per replica.**
 - **Reloading the page starts a new conversation.**
