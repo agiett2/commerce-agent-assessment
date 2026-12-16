@@ -42,7 +42,7 @@ Store server (src/) ── proxy ──► Agent service (agent/) ──► Olla
    └───────── REST /api ─────────┘         └──► Postgres (optional, conversations)
 ```
 
-The agent is a separate service that uses the store only through its public API.
+The agent is a separate service that uses the store only through its public API. [docs/design.md](docs/design.md) covers the alternatives that were rejected and how this would run for many merchants.
 
 | Folder in `agent/src` | Responsibility |
 | --- | --- |
