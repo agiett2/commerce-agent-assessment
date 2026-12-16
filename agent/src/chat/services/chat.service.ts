@@ -4,6 +4,7 @@ import type { Logger } from '../../logger.js';
 import type { Decision } from '../models/contract.model.js';
 import { ChatError } from '../models/errors.model.js';
 import { GuardrailsPlugin } from '../plugins/guardrails.plugin.js';
+import { TypedApprovalPlugin } from '../plugins/typed-approval.plugin.js';
 import { assertAwaitingDecision, toDecisionContent } from '../utils/proposals.util.js';
 
 export const APP_NAME = 'store-admin';
@@ -35,7 +36,11 @@ export class ChatService {
       appName: APP_NAME,
       agent,
       sessionService: sessions,
-      plugins: [new ContextFilterPlugin({ numInvocationsToKeep: REMEMBERED_TURNS }), new GuardrailsPlugin(logger)],
+      plugins: [
+        new ContextFilterPlugin({ numInvocationsToKeep: REMEMBERED_TURNS }),
+        new TypedApprovalPlugin(),
+        new GuardrailsPlugin(logger),
+      ],
     });
   }
 

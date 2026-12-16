@@ -1,5 +1,4 @@
 import { LlmAgent, type LlmRequest, type LlmResponse } from '@google/adk';
-import { remindToConfirm } from '../chat/utils/typed-approval.util.js';
 import { INSTRUCTIONS } from './prompts/instructions.prompt.js';
 import { createOrderTools } from './tools/order.tool.js';
 import { createProductTools } from './tools/product.tool.js';
@@ -15,7 +14,6 @@ export function createStoreAgent(agent: IAgentConfigs): LlmAgent {
     tools: [...createOrderTools(agent.store, agent.logger), ...createProductTools(agent.store, agent.logger)],
     // Low temperature: choosing a tool and copying its arguments should be repeatable.
     generateContentConfig: { temperature: 0.1, maxOutputTokens: agent.maxOutputTokens },
-    beforeAgentCallback: ({ session }) => remindToConfirm(session.events),
     beforeModelCallback: ({ request }) => reportDecidedChange(request),
   });
 }

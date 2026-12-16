@@ -1,9 +1,9 @@
 import { type Context, FunctionTool } from '@google/adk';
 import type { z } from 'zod';
-import type { Change, Proposal } from '../../chat/models/contract.model.js';
 import { RuleViolation } from '../../domain/models/errors.model.js';
 import type { Logger } from '../../logger.js';
 import { StoreApiError, StoreUnavailableError } from '../../store/services/store-client.service.js';
+import type { Change, Proposal } from '../models/proposal.model.js';
 import type { ToolResult } from '../models/tool-result.model.js';
 
 interface ToolDefinition<Schema extends z.ZodObject> {
