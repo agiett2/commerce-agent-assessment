@@ -14,7 +14,7 @@ export function createStoreAgent(agent: IAgentConfigs): LlmAgent {
     instruction: INSTRUCTIONS,
     tools: [...createOrderTools(agent.store, agent.logger), ...createProductTools(agent.store, agent.logger)],
     // Low temperature: choosing a tool and copying its arguments should be repeatable.
-    generateContentConfig: { temperature: 0.1 },
+    generateContentConfig: { temperature: 0.1, maxOutputTokens: agent.maxOutputTokens },
     beforeAgentCallback: ({ session }) => remindToConfirm(session.events),
     beforeModelCallback: ({ request }) => reportDecidedChange(request),
   });

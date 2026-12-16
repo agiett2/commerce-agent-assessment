@@ -26,7 +26,12 @@ async function main(): Promise<void> {
   startSessionCleaner(sessions, config.SESSION_TTL_MINUTES * 60_000, logger);
 
   const app = createApp({
-    chat: new ChatService(createStoreAgent({ llm, store, logger }), sessions, config.TURN_TIMEOUT_MS),
+    chat: new ChatService(
+      createStoreAgent({ llm, store, logger, maxOutputTokens: config.AGENT_MAX_OUTPUT_TOKENS }),
+      sessions,
+      { turnTimeoutMs: config.TURN_TIMEOUT_MS, maxSteps: config.AGENT_MAX_STEPS },
+      logger,
+    ),
     readiness: { store: () => store.isHealthy(), llm: () => llm.isReady() },
     rateLimitPerMinute: config.RATE_LIMIT_PER_MINUTE,
     logger,

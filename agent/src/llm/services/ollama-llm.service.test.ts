@@ -13,6 +13,7 @@ const request: LlmRequest = {
   config: {
     systemInstruction: 'Be helpful',
     temperature: 0.1,
+    maxOutputTokens: 500,
     tools: [
       {
         functionDeclarations: [
@@ -51,7 +52,7 @@ describe('OllamaLlm', () => {
       body: {
         model: 'qwen3:8b',
         think: false,
-        options: { temperature: 0.1, num_ctx: 8192 },
+        options: { temperature: 0.1, num_ctx: 8192, num_predict: 500 },
         messages: [
           { role: 'system', content: 'Be helpful' },
           { role: 'user', content: 'Where is 1001?' },
@@ -92,6 +93,12 @@ describe('OllamaLlm', () => {
     ]);
     expect(responses[2]?.content?.parts).toEqual([{ text: 'Hello' }, { functionCall: { name: 'f', args: { a: 1 } } }]);
     expect(responses[2]?.usageMetadata).toMatchObject({ promptTokenCount: 5, candidatesTokenCount: 2 });
+  });
+
+  it('reports that the token limit was reached, even without any visible text', async () => {
+    const { url } = await startStub((res) => res.end('{"message":{"content":""},"done":true,"done_reason":"length"}\n'));
+    const [response] = await collect(createLlm(url), true);
+    expect(response).toMatchObject({ finishReason: 'MAX_TOKENS', content: { parts: [{ text: '' }] } });
   });
 
   it.each([

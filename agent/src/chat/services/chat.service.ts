@@ -1,18 +1,24 @@
 import { type BaseSessionService, ContextFilterPlugin, type Event, type LlmAgent, Runner, StreamingMode } from '@google/adk';
 import type { Content } from '@google/genai';
+import type { Logger } from '../../logger.js';
 import type { Decision } from '../models/contract.model.js';
 import { ChatError } from '../models/errors.model.js';
+import { GuardrailsPlugin } from '../plugins/guardrails.plugin.js';
 import { assertAwaitingDecision, toDecisionContent } from '../utils/proposals.util.js';
 
 export const APP_NAME = 'store-admin';
 /** The store has no authentication, so there is only one administrator. Replace with the real user. */
 export const ADMIN_USER_ID = 'admin';
 
-/** Stops a confused model from calling tools forever. */
-const MAX_LLM_CALLS_PER_TURN = 8;
 const REMEMBERED_TURNS = 12;
 
 export type ChatInput = { type: 'text'; text: string } | { type: 'decision'; decision: Decision };
+
+export interface ChatLimits {
+  turnTimeoutMs: number;
+  /** Model calls per turn. Stops a confused model from calling tools forever. */
+  maxSteps: number;
+}
 
 /** Runs conversation turns. All conversation state is in the session service, so instances are interchangeable. */
 export class ChatService {
@@ -22,13 +28,14 @@ export class ChatService {
   constructor(
     agent: LlmAgent,
     private readonly sessions: BaseSessionService,
-    private readonly turnTimeoutMs: number,
+    private readonly limits: ChatLimits,
+    logger: Logger,
   ) {
     this.runner = new Runner({
       appName: APP_NAME,
       agent,
       sessionService: sessions,
-      plugins: [new ContextFilterPlugin({ numInvocationsToKeep: REMEMBERED_TURNS })],
+      plugins: [new ContextFilterPlugin({ numInvocationsToKeep: REMEMBERED_TURNS }), new GuardrailsPlugin(logger)],
     });
   }
 
@@ -39,12 +46,12 @@ export class ChatService {
     this.busySessions.add(sessionId);
     try {
       const newMessage = await this.prepare(sessionId, input);
-      const timeout = AbortSignal.timeout(this.turnTimeoutMs);
+      const timeout = AbortSignal.timeout(this.limits.turnTimeoutMs);
       yield* this.runner.runAsync({
         userId: ADMIN_USER_ID,
         sessionId,
         newMessage,
-        runConfig: { streamingMode: StreamingMode.SSE, maxLlmCalls: MAX_LLM_CALLS_PER_TURN },
+        runConfig: { streamingMode: StreamingMode.SSE, maxLlmCalls: this.limits.maxSteps },
         // An approved write must run to completion and be recorded even if the browser disconnects.
         abortSignal: input.type === 'decision' ? timeout : AbortSignal.any([timeout, clientGone]),
       });

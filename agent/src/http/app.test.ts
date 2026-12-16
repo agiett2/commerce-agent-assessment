@@ -21,7 +21,8 @@ async function start({
   turnTimeoutMs = 5_000,
 } = {}) {
   const logger = createLogger('silent');
-  const chat = new ChatService(createStoreAgent({ llm, store: new FakeStore(), logger }), sessions, turnTimeoutMs);
+  const agent = createStoreAgent({ llm, store: new FakeStore(), logger, maxOutputTokens: 2048 });
+  const chat = new ChatService(agent, sessions, { turnTimeoutMs, maxSteps: 8 }, logger);
   const app = createApp({ chat, readiness: { llm: async () => ready }, rateLimitPerMinute, logger });
   const server = app.listen(0, '127.0.0.1');
   onTestFinished(() => void server.close());
@@ -55,7 +56,7 @@ describe('agent HTTP API', () => {
     const { url: hangingOllama } = await startStub(() => undefined);
     const llm = new OllamaLlm({ baseUrl: hangingOllama, model: 'qwen3:8b', think: false, contextTokens: 8192 });
     const body = await (await post(await start({ llm, turnTimeoutMs: 50 }), textMessage('Hi'))).text();
-    expect(body).toContain('took too long');
+    expect(body).toContain('taking longer than it should');
   });
 
   it.each([

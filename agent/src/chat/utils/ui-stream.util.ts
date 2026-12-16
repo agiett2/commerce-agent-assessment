@@ -1,4 +1,5 @@
-import type { Event } from '@google/adk';
+import { type Event, getFunctionCalls } from '@google/adk';
+import { FinishReason } from '@google/genai';
 import type { InferUIMessageChunk } from 'ai';
 import { toolResultsIn } from '../../agent/models/tool-result.model.js';
 import { textOf } from '../../llm/utils/ollama-protocol.util.js';
@@ -8,6 +9,9 @@ import { proposalsIn } from './proposals.util.js';
 type Chunk = InferUIMessageChunk<ChatMessage>;
 
 const NO_ANSWER = 'Sorry, I did not manage to answer that. Could you rephrase it?';
+
+const CUT_OFF =
+  'Sorry, I ran out of room before I could finish. Could you narrow it down? For example, ask for pending orders only, or for a single product.';
 
 /** ADK reports failures as events instead of exceptions. */
 export class AgentRunError extends Error {
@@ -55,6 +59,12 @@ export async function* toUiStream(events: AsyncIterable<Event>): AsyncGenerator<
     // A complete event repeats text that was already streamed in partial events.
     if (text && !openBlock) yield* write(text);
     yield* closeBlock();
+
+    // A tool call that arrived complete is still carried out, so only a cut-off answer needs a note.
+    if (event.finishReason === FinishReason.MAX_TOKENS && getFunctionCalls(event).length === 0) {
+      yield* write(CUT_OFF);
+      yield* closeBlock();
+    }
 
     for (const proposal of proposalsIn(event)) {
       hasOutput = true;

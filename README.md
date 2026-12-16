@@ -78,7 +78,7 @@ Describe it with `defineReadTool` or `defineWriteTool` (from `agent/src/agent/ut
 
 - `GET /agent/health`: the process is up. `GET /agent/ready`: the store API and the model are available.
 - Logs are JSON. Every applied change is logged with its old and new value.
-- Each turn has a time limit, a cap on model calls, and a rate limit per client address. Idle conversations are deleted after two hours.
+- Each turn has a time limit (`TURN_TIMEOUT_MS`), a maximum number of model calls (`AGENT_MAX_STEPS`) and a maximum reply length per call (`AGENT_MAX_OUTPUT_TOKENS`). Reaching either maximum is logged as a warning, and the chat tells the administrator. Requests are rate limited per client address. Idle conversations are deleted after two hours.
 
 ## Known limitations
 

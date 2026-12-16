@@ -20,8 +20,9 @@ describe('a conversation with the agent', () => {
   beforeEach(() => {
     llm = new ScriptedLlm();
     store = new FakeStore();
-    const agent = createStoreAgent({ llm, store, logger: createLogger('silent') });
-    chat = new ChatService(agent, new InMemorySessionService(), 5_000);
+    const logger = createLogger('silent');
+    const agent = createStoreAgent({ llm, store, logger, maxOutputTokens: 500 });
+    chat = new ChatService(agent, new InMemorySessionService(), { turnTimeoutMs: 5_000, maxSteps: 3 }, logger);
   });
 
   async function turn(input: ChatInput) {
@@ -240,6 +241,39 @@ describe('a conversation with the agent', () => {
     it('lets the model recover from calling a tool that does not exist', async () => {
       llm.willCall({ name: 'delete_everything', args: {} }).willSay('I cannot do that.');
       expect((await say('Delete everything')).text).toBe('I cannot do that.');
+    });
+  });
+
+  describe('when a limit is reached', () => {
+    const lookUp = { name: 'get_order', args: { orderNumber: 'ORD-1001' } };
+    const CUT_OFF = 'Sorry, I ran out of room';
+
+    it('stops a model that keeps calling tools, and the next message works again', async () => {
+      llm.willCall(lookUp).willCall(lookUp).willCall(lookUp).willSay('Never reached');
+      expect((await say('Where is my order?')).text).toContain('split it into smaller requests');
+      expect(llm.requests).toHaveLength(3);
+      expect((await say('Hi')).text).toBe('Never reached');
+    });
+
+    it('allows an answer in the last step', async () => {
+      llm.willCall(lookUp).willCall(lookUp).willSay('It is pending.');
+      expect((await say('Where is my order?')).text).toBe('It is pending.');
+    });
+
+    it('passes the output token limit to the model', async () => {
+      llm.willSay('Hello');
+      await say('Hi');
+      expect(llm.requests[0]?.config?.maxOutputTokens).toBe(500);
+    });
+
+    it('says so when an answer was cut off', async () => {
+      llm.willBeCutOff('ORD-1001, pend');
+      expect((await say('List everything')).text).toMatch(new RegExp(`^ORD-1001, pend${CUT_OFF}`));
+    });
+
+    it('says so when reasoning used up all tokens', async () => {
+      llm.willBeCutOff('');
+      expect((await say('Think hard')).text).toContain(CUT_OFF);
     });
   });
 

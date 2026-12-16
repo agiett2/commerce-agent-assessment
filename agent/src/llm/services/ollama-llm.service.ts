@@ -60,8 +60,9 @@ export class OllamaLlm extends BaseLlm {
     if (!last.done) throw new LlmUnavailableError('Ollama closed the stream before finishing');
 
     // ADK stores this complete response in the session; the partial ones are display only.
+    // It also drops responses without parts, which would hide that the model ran out of tokens.
     yield {
-      content: { role: 'model', parts: [...(text ? [{ text }] : []), ...toolCalls] },
+      content: { role: 'model', parts: [...(text || toolCalls.length === 0 ? [{ text }] : []), ...toolCalls] },
       finishReason: last.done_reason === 'length' ? FinishReason.MAX_TOKENS : FinishReason.STOP,
       usageMetadata: {
         promptTokenCount: last.prompt_eval_count,
@@ -100,7 +101,11 @@ export class OllamaLlm extends BaseLlm {
           tools: tools.map(toOllamaTool),
           stream: true,
           think: this.options.think,
-          options: { temperature: config?.temperature, num_ctx: this.options.contextTokens },
+          options: {
+            temperature: config?.temperature,
+            num_ctx: this.options.contextTokens,
+            num_predict: config?.maxOutputTokens,
+          },
         }),
         signal,
       });

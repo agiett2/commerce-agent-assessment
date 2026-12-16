@@ -79,7 +79,7 @@ function describeTurnError(error: unknown): string {
     return 'The language model is not available. Check that Ollama is running and the model is installed.';
   }
   if (code === 'INVOCATION_ABORTED') {
-    return 'That took too long, so I stopped. Please try again.';
+    return 'Sorry, this is taking longer than it should, so I stopped. Could you try again in a moment? A shorter request may help.';
   }
   return 'Something went wrong. Please try again.';
 }
