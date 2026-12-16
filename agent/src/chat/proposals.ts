@@ -1,7 +1,7 @@
 import { type Event, getFunctionCalls, getFunctionResponses } from '@google/adk';
 import type { Content } from '@google/genai';
-import type { Decision, Proposal } from './contract.js';
-import { ChatError } from './errors.js';
+import type { Decision, Proposal } from './models/contract.js';
+import { ChatError } from './models/errors.js';
 
 /** The name ADK gives to the function call that asks the client for a confirmation. */
 const CONFIRMATION_CALL = 'adk_request_confirmation';
@@ -22,6 +22,12 @@ export function toDecisionContent({ proposalId, approved }: Decision): Content {
       { functionResponse: { id: proposalId, name: CONFIRMATION_CALL, response: { confirmed: approved } } },
     ],
   };
+}
+
+/** The proposals that the administrator has neither confirmed nor declined. */
+export function openProposalsIn(events: Event[]): Proposal[] {
+  const answered = new Set(events.flatMap(getFunctionResponses).map(({ id }) => id));
+  return events.flatMap(proposalsIn).filter(({ id }) => !answered.has(id));
 }
 
 /** Rejects decisions on unknown proposals, and double clicks on ones that were already answered. */

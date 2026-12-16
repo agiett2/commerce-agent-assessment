@@ -70,7 +70,7 @@ The agent is a separate service that uses the store only through its public API.
 
 ### Adding a capability
 
-Describe it with `defineReadTool` or `defineWriteTool` in `agent/src/agent/`. A write tool supplies only `plan()`, which returns the changes to show and how to apply them. Confirmation, staleness checks, error messages and the UI card come with it.
+Describe it with `defineReadTool` or `defineWriteTool` in `agent/src/agent/tools/`. A write tool supplies only `plan()`, which returns the changes to show and how to apply them. Confirmation, staleness checks, error messages and the UI card come with it.
 
 ## Operations
 

@@ -3,8 +3,8 @@ import express, { type ErrorRequestHandler, type Express, type RequestHandler } 
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import type { ChatService } from '../chat/chat-service.js';
-import type { ChatMessage } from '../chat/contract.js';
-import { ChatError } from '../chat/errors.js';
+import type { ChatMessage } from '../chat/models/contract.js';
+import { ChatError } from '../chat/models/errors.js';
 import { AgentRunError, toUiStream } from '../chat/ui-stream.js';
 import { LLM_UNAVAILABLE } from '../llm/ollama-llm.js';
 import type { Logger } from '../logger.js';

@@ -1,7 +1,7 @@
 import { type BaseSessionService, ContextFilterPlugin, type Event, type LlmAgent, Runner, StreamingMode } from '@google/adk';
 import type { Content } from '@google/genai';
-import type { Decision } from './contract.js';
-import { ChatError } from './errors.js';
+import type { Decision } from './models/contract.js';
+import { ChatError } from './models/errors.js';
 import { assertAwaitingDecision, toDecisionContent } from './proposals.js';
 
 export const APP_NAME = 'store-admin';

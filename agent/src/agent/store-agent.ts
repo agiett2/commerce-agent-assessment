@@ -1,20 +1,21 @@
-import { type BaseLlm, LlmAgent, type LlmRequest, type LlmResponse } from '@google/adk';
-import type { Logger } from '../logger.js';
-import type { StoreClient } from '../store/store-client.js';
+import { LlmAgent, type LlmRequest, type LlmResponse } from '@google/adk';
+import { remindToConfirm } from '../chat/typed-approval.js';
 import { INSTRUCTIONS } from './instructions.js';
-import { createOrderTools } from './order-tools.js';
-import { createProductTools } from './product-tools.js';
-import { isDecided, toolResultsIn } from './tool-result.js';
+import { createOrderTools } from './tools/order-tools.js';
+import { createProductTools } from './tools/product-tools.js';
+import { isDecided, toolResultsIn } from './tools/tool-result.js';
+import { IAgentConfigs } from './models/agent-model.js';
 
-export function createStoreAgent(deps: { llm: BaseLlm; store: StoreClient; logger: Logger }): LlmAgent {
+export function createStoreAgent(agent: IAgentConfigs): LlmAgent {
   return new LlmAgent({
     name: 'store_admin_agent',
     description: 'Helps a store administrator manage orders and products.',
-    model: deps.llm,
+    model: agent.llm,
     instruction: INSTRUCTIONS,
-    tools: [...createOrderTools(deps.store, deps.logger), ...createProductTools(deps.store, deps.logger)],
+    tools: [...createOrderTools(agent.store, agent.logger), ...createProductTools(agent.store, agent.logger)],
     // Low temperature: choosing a tool and copying its arguments should be repeatable.
     generateContentConfig: { temperature: 0.1 },
+    beforeAgentCallback: ({ session }) => remindToConfirm(session.events),
     beforeModelCallback: ({ request }) => reportDecidedChange(request),
   });
 }

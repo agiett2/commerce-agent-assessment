@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { RuleViolation } from '../domain/errors.js';
-import { allowedNextStatuses, assertTransition, humanize, normalizeOrderNumber } from '../domain/order-rules.js';
-import { formatPrice } from '../domain/product-rules.js';
-import type { Logger } from '../logger.js';
-import type { StoreClient } from '../store/store-client.js';
-import { type Order, ORDER_STATUSES, type OrderStatus } from '../store/types.js';
+import { RuleViolation } from '../../domain/errors.js';
+import { allowedNextStatuses, assertTransition, humanize, normalizeOrderNumber } from '../../domain/order-rules.js';
+import { formatPrice } from '../../domain/product-rules.js';
+import type { Logger } from '../../logger.js';
+import type { StoreClient } from '../../store/store-client.js';
+import { type Order, ORDER_STATUSES, type OrderStatus } from '../../store/types.js';
 import { defineReadTool, defineWriteTool } from './define-tool.js';
 
 const MAX_LISTED_ORDERS = 20;

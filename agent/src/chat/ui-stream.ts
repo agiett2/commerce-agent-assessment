@@ -1,8 +1,8 @@
 import type { Event } from '@google/adk';
 import type { InferUIMessageChunk } from 'ai';
-import { toolResultsIn } from '../agent/tool-result.js';
+import { toolResultsIn } from '../agent/tools/tool-result.js';
 import { textOf } from '../llm/ollama-protocol.js';
-import type { ChatMessage } from './contract.js';
+import type { ChatMessage } from './models/contract.js';
 import { proposalsIn } from './proposals.js';
 
 type Chunk = InferUIMessageChunk<ChatMessage>;

@@ -6,7 +6,8 @@ import { StoreUnavailableError } from '../store/store-client.js';
 import { buildOrder, FakeStore } from '../testing/fake-store.js';
 import { ScriptedLlm } from '../testing/scripted-llm.js';
 import { type ChatInput, ChatService } from './chat-service.js';
-import type { Proposal } from './contract.js';
+import type { Proposal } from './models/contract.js';
+import { isApproval } from './typed-approval.js';
 import { toUiStream } from './ui-stream.js';
 
 const SESSION = 'session-1';
@@ -122,6 +123,65 @@ describe('a conversation with the agent', () => {
       const reply = await decide(proposals[0], true);
       expect(reply.text).toContain('cannot tell whether the change was saved');
     });
+  });
+
+  describe('when an approval is typed instead of pressing Confirm', () => {
+    const REMINDER = 'Nothing has changed yet. Please press Confirm on the card to apply it.';
+
+    it('points to the card without asking the model, and the card still works', async () => {
+      llm.willCall(priceCall);
+      const { proposals } = await say('Change the price');
+      for (const text of ['yes', 'Yes please, do it!']) {
+        expect(await say(text)).toEqual({ text: REMINDER, proposals: [], storeChanged: false });
+      }
+      expect(llm.requests).toHaveLength(1);
+      expect(store.writes).toEqual([]);
+
+      await decide(proposals[0], true);
+      expect(store.writes).toEqual(['price variant-1 49.99']);
+    });
+
+    it('leaves a "yes" to the model when nothing is waiting', async () => {
+      llm.willSay('Cancel ORD-1001?').willCall(cancelCall);
+      await say('Cancel the oldest order');
+      const { proposals } = await say('yes');
+      expect(proposals).toHaveLength(1);
+      expect((await say('yes')).text).toBe(REMINDER);
+
+      await decide(proposals[0], false);
+      llm.willSay('What would you like to do?');
+      expect((await say('ok')).text).toBe('What would you like to do?');
+    });
+
+    it('leaves a "yes" to the model when it asked something after the proposal', async () => {
+      llm.willCall(priceCall).willSay('Shall I look up ORD-1001?').willSay('It is pending.');
+      await say('Change the price');
+      await say('And my order?');
+      expect((await say('yes')).text).toBe('It is pending.');
+    });
+
+    it('leaves a correction to the model', async () => {
+      llm.willCall(priceCall).willSay('Let me change that.');
+      await say('Change the price');
+      expect((await say('yes, but make it $50')).text).toBe('Let me change that.');
+    });
+
+    it('mentions every card when several are waiting', async () => {
+      llm.willCall(cancelCall, priceCall);
+      const { proposals } = await say('Cancel the order and change the price');
+      expect((await say('confirm')).text).toContain('each card');
+      await decide(proposals[0], false);
+      expect((await say('confirm')).text).toBe(REMINDER);
+    });
+
+    it.each(['YES', 'ok, go ahead', 'yes please do it', 'Sounds good.', 'Confirm 👍'])('treats %j as an approval', (text) => {
+      expect(isApproval(text)).toBe(true);
+    });
+
+    it.each(['', 'no', 'yesterday', 'confirm ORD-1001', 'ok cancel it', 'yes?? what does it cost'])(
+      'does not treat %j as an approval',
+      (text) => expect(isApproval(text)).toBe(false),
+    );
   });
 
   describe('when asked for several changes at once', () => {

@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { RuleViolation } from '../domain/errors.js';
-import { findProduct, findVariantBySku } from '../domain/product-lookup.js';
-import { assertPrice, formatPrice, normalizeDescription, priceWarnings } from '../domain/product-rules.js';
-import type { Logger } from '../logger.js';
-import type { StoreClient } from '../store/store-client.js';
-import type { Product } from '../store/types.js';
+import { RuleViolation } from '../../domain/errors.js';
+import { findProduct, findVariantBySku } from '../../domain/product-lookup.js';
+import { assertPrice, formatPrice, normalizeDescription, priceWarnings } from '../../domain/product-rules.js';
+import type { Logger } from '../../logger.js';
+import type { StoreClient } from '../../store/store-client.js';
+import type { Product } from '../../store/types.js';
 import { defineReadTool, defineWriteTool } from './define-tool.js';
 
 const MAX_LISTED_PRODUCTS = 20;

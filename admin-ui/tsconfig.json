@@ -4,7 +4,7 @@
   "compileOnSave": false,
   "compilerOptions": {
     "strict": true,
-    "paths": { "@agent/contract": ["../agent/src/chat/contract.ts"] },
+    "paths": { "@agent/contract": ["../agent/src/chat/models/contract.ts"] },
     "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": true,
     "noImplicitReturns": true,
