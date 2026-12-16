@@ -53,16 +53,16 @@ const SEARCH_DELAY_MS = 250;
   styleUrl: './products-panel.component.css',
 })
 export class ProductsPanel {
-  private readonly store = inject(StoreService);
-  private searchTimer?: ReturnType<typeof setTimeout>;
+  private readonly _store = inject(StoreService);
+  private _searchTimer?: ReturnType<typeof setTimeout>;
 
   protected readonly describeError = describeError;
   protected readonly defaultVariant = defaultVariant;
-  protected readonly products = this.store.products;
+  protected readonly products = this._store.products;
   protected readonly editing = signal<IProduct | undefined>(undefined);
 
   protected searchFor(term: string): void {
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.store.productSearch.set(term.trim()), SEARCH_DELAY_MS);
+    clearTimeout(this._searchTimer);
+    this._searchTimer = setTimeout(() => this._store.productSearch.set(term.trim()), SEARCH_DELAY_MS);
   }
 }

@@ -7,19 +7,19 @@ import { StoreService } from '../../store/services/store.service';
 /** Owns the current conversation. The agent keeps the history, so only the newest message is sent. */
 @Service()
 export class ChatSession {
-  private readonly store = inject(StoreService);
-  private readonly chat = signal(this.createChat());
+  private readonly _store = inject(StoreService);
+  private readonly _chat = signal(this._createChat());
 
-  readonly messages = () => this.chat().messages;
-  readonly error = () => this.chat().error;
-  readonly isBusy = () => ['submitted', 'streaming'].includes(this.chat().status);
+  readonly messages = () => this._chat().messages;
+  readonly error = () => this._chat().error;
+  readonly isBusy = () => ['submitted', 'streaming'].includes(this._chat().status);
 
   send(text: string): void {
-    void this.chat().sendMessage({ text });
+    void this._chat().sendMessage({ text });
   }
 
   decide(proposal: IProposal, approved: boolean): void {
-    void this.chat().sendMessage({
+    void this._chat().sendMessage({
       role: 'user',
       parts: [{ type: 'data-decision', data: { proposalId: proposal.id, approved } }],
     });
@@ -36,15 +36,15 @@ export class ChatSession {
   }
 
   retry(): void {
-    void this.chat().regenerate();
+    void this._chat().regenerate();
   }
 
   reset(): void {
-    void this.chat().stop();
-    this.chat.set(this.createChat());
+    void this._chat().stop();
+    this._chat.set(this._createChat());
   }
 
-  private createChat(): Chat<ChatMessage> {
+  private _createChat(): Chat<ChatMessage> {
     return new Chat<ChatMessage>({
       id: crypto.randomUUID(),
       transport: new DefaultChatTransport({
@@ -52,7 +52,7 @@ export class ChatSession {
         prepareSendMessagesRequest: ({ id, messages }) => ({ body: { id, message: messages.at(-1) } }),
       }),
       onData: (part) => {
-        if (part.type === 'data-storeChanged') this.store.reload();
+        if (part.type === 'data-storeChanged') this._store.reload();
       },
     });
   }

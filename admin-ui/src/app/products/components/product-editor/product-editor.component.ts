@@ -47,8 +47,8 @@ export class ProductEditor implements OnInit {
   readonly product = input.required<IProduct>();
   readonly closed = output<void>();
 
-  private readonly store = inject(StoreService);
-  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly _store = inject(StoreService);
+  private readonly _dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   protected readonly saving = signal(false);
   protected readonly error = signal('');
@@ -64,7 +64,7 @@ export class ProductEditor implements OnInit {
   });
 
   constructor() {
-    afterNextRender(() => this.dialog().nativeElement.showModal());
+    afterNextRender(() => this._dialog().nativeElement.showModal());
   }
 
   ngOnInit(): void {
@@ -81,7 +81,7 @@ export class ProductEditor implements OnInit {
     this.saving.set(true);
     this.error.set('');
     try {
-      await this.store.updateProduct(product.id, {
+      await this._store.updateProduct(product.id, {
         ...changes,
         tags: tags
           .split(',')
@@ -89,14 +89,14 @@ export class ProductEditor implements OnInit {
           .filter(Boolean),
       });
       if (variant && variant.price !== price) {
-        await this.store.updatePrice(product.id, variant.id, price);
+        await this._store.updatePrice(product.id, variant.id, price);
       }
-      this.dialog().nativeElement.close();
+      this._dialog().nativeElement.close();
     } catch (error) {
       this.error.set(`Failed to update product. ${describeError(error)}`);
     } finally {
       this.saving.set(false);
-      this.store.reload();
+      this._store.reload();
     }
   }
 }

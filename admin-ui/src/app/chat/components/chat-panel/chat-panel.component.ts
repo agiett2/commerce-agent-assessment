@@ -68,13 +68,13 @@ export class ChatPanel {
   protected readonly examples = EXAMPLES;
   protected readonly draft = signal('');
 
-  private readonly log = viewChild.required<ElementRef<HTMLElement>>('log');
+  private readonly _log = viewChild.required<ElementRef<HTMLElement>>('log');
 
   constructor() {
     afterRenderEffect(() => {
       this.session.messages();
       this.session.isBusy();
-      const log = this.log().nativeElement;
+      const log = this._log().nativeElement;
       log.scrollTop = log.scrollHeight;
     });
   }

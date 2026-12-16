@@ -12,7 +12,7 @@ const itemsOf = <T>(response: unknown): T[] => (response as IPage<T>).data.data;
 /** Single source of store data, so the panels and the chat always show the same state. */
 @Service()
 export class StoreService {
-  private readonly http = inject(HttpClient);
+  private readonly _http = inject(HttpClient);
 
   readonly productSearch = signal('');
 
@@ -35,15 +35,15 @@ export class StoreService {
   }
 
   async updateOrderStatus(orderId: string, status: OrderStatus): Promise<void> {
-    await firstValueFrom(this.http.post(`/api/orders/${orderId}/status`, { status }));
+    await firstValueFrom(this._http.post(`/api/orders/${orderId}/status`, { status }));
   }
 
   async updateProduct(productId: string, changes: ProductChanges): Promise<void> {
-    await firstValueFrom(this.http.put(`/api/products/${productId}`, changes));
+    await firstValueFrom(this._http.put(`/api/products/${productId}`, changes));
   }
 
   async updatePrice(productId: string, variantId: string, price: number): Promise<void> {
-    await firstValueFrom(this.http.put(`/api/products/${productId}/variants/${variantId}`, { price }));
+    await firstValueFrom(this._http.put(`/api/products/${productId}/variants/${variantId}`, { price }));
   }
 }
 

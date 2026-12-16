@@ -50,21 +50,21 @@ import { describeError, StoreService } from '../../../store/services/store.servi
   styleUrl: './orders-panel.component.css',
 })
 export class OrdersPanel {
-  private readonly store = inject(StoreService);
+  private readonly _store = inject(StoreService);
 
   protected readonly statuses = ORDER_STATUSES;
   protected readonly describeError = describeError;
-  protected readonly orders = this.store.orders;
+  protected readonly orders = this._store.orders;
   protected readonly updateError = signal('');
 
   protected async updateStatus(order: IOrder, select: HTMLSelectElement): Promise<void> {
     this.updateError.set('');
     try {
-      await this.store.updateOrderStatus(order.id, select.value as OrderStatus);
+      await this._store.updateOrderStatus(order.id, select.value as OrderStatus);
     } catch (error) {
       select.value = order.status;
       this.updateError.set(`Failed to update ${order.orderNumber}. ${describeError(error)}`);
     }
-    this.store.reload();
+    this._store.reload();
   }
 }
