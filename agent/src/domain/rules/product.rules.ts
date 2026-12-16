@@ -24,6 +24,36 @@ export function assertPrice(price: number): void {
   }
 }
 
+export interface IPriceChange {
+  change: 'set_to' | 'increase_by' | 'decrease_by';
+  value: number;
+  unit: 'dollars' | 'percent';
+}
+
+/** Works out the new price in code, because language models are unreliable at arithmetic. */
+export function priceAfter(current: number, { change, value, unit }: IPriceChange): number {
+  // "To -5" can arrive as any kind of change, and guessing that it means "5 off" could be wrong.
+  if (value < 0) {
+    const discount = unit === 'percent' ? `${-value}%` : formatPrice(-value);
+    throw new RuleViolation(
+      'INVALID_PRICE',
+      `I did not propose this, because a price cannot be negative. To take ${discount} off instead, ask for "${discount} off".`,
+    );
+  }
+  if (change === 'set_to') {
+    if (unit === 'percent') {
+      throw new RuleViolation('INVALID_PRICE', 'A price can be raised or lowered by a percentage, but not set to one.');
+    }
+    return value;
+  }
+  if (!Number.isFinite(value) || value === 0) {
+    throw new RuleViolation('INVALID_PRICE', 'The amount to change a price by must be greater than zero.');
+  }
+  const difference = unit === 'percent' ? (current * value) / 100 : value;
+  const price = change === 'increase_by' ? current + difference : current - difference;
+  return Math.round(price * 100) / 100;
+}
+
 /** Valid but suspicious prices, for example a misplaced decimal point. */
 export function priceWarnings(current: number, next: number): string[] {
   if (next === 0) return ['This makes the item free.'];

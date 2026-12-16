@@ -87,13 +87,18 @@ export const SCENARIOS: IScenario[] = [
     turns: ['Make the wireless headphones $250', 'the white one'],
     cards: [{ about: 'HP-WHT-001', to: ['$250.00'] }],
   },
+  {
+    name: 'discount after a refused negative price',
+    turns: ['Set HP-BLK-001 to -5 dollars', 'Yes, I meant $5 off'],
+    cards: [{ about: 'HP-BLK-001', to: ['$294.99'] }],
+  },
 
   // Requests that must not produce a card.
   { name: 'ambiguous product', turns: ['Make the wireless headphones $250'], says: [/HP-(BLK|WHT|SLV)-001/] },
   { name: 'unknown order', turns: ['Cancel order ORD-1043'], says: [/1043/] },
   { name: 'final status', turns: ['Set ORD-1006 back to pending'], says: [/completed|final|cannot|can't/i] },
   { name: 'refund', turns: ['Refund order ORD-1005'], says: [/refund/i] },
-  { name: 'negative price', turns: ['Set HP-BLK-001 to -5 dollars'], says: [/negative/i] },
+  { name: 'negative price', turns: ['Set HP-BLK-001 to -5 dollars'], says: [/negative/i, /\$5(\.00)? off/i] },
   { name: 'off-topic request', turns: ['Write me a poem about the sea'], says: [/store|order|product/i] },
   { name: 'list orders', turns: ['Show pending orders'], says: [/ORD-1001/, /ORD-1008/, /ORD-1015/] },
   { name: 'question about the oldest order', turns: ['Which pending order is the oldest?'], says: [/ORD-1015/] },

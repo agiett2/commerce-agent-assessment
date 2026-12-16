@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { RuleViolation } from '../../domain/models/errors.model.js';
 import { findProduct, findVariantBySku } from '../../domain/services/product-lookup.service.js';
-import { assertPrice, formatPrice, normalizeDescription, priceWarnings } from '../../domain/rules/product.rules.js';
+import { assertPrice, formatPrice, normalizeDescription, priceAfter, priceWarnings } from '../../domain/rules/product.rules.js';
 import type { Logger } from '../../logger.js';
 import type { StoreClient } from '../../store/services/store-client.service.js';
 import type { IProduct } from '../../store/models/store.model.js';
 import { defineReadTool, defineWriteTool } from '../utils/define-tool.util.js';
+import { numberArgument } from '../utils/number-argument.util.js';
 
 const MAX_LISTED_PRODUCTS = 20;
 
@@ -29,14 +30,22 @@ export function createProductTools(store: StoreClient, logger: Logger) {
       {
         name: 'update_product_price',
         description:
-          'Propose a new price for one product variant, identified by its exact SKU. Validates the price, then asks the administrator to confirm. If you only know the product name, call find_products first.',
+          'Propose a new price for one product variant, identified by its exact SKU: either the price itself ("to $50") or a difference ("$5 off", "up 10%"). Calculates and validates the new price, then asks the administrator to confirm. If you only know the product name, call find_products first.',
         parameters: z.object({
-          sku: z.string().describe('Exact variant SKU, for example HP-BLK-001'),
-          price: z.number().describe('New price in dollars, exactly as the administrator stated it, for example 49.99'),
+          sku: z
+            .string()
+            .describe('Exact variant SKU, for example HP-BLK-001, from the administrator or find_products. Never a guess'),
+          // Before `change`, so that the model copies a minus sign before it decides what the number means.
+          value: numberArgument('The number exactly as the administrator stated it, including a minus sign, for example 49.99 or -2'),
+          change: z
+            .enum(['set_to', 'increase_by', 'decrease_by'])
+            .describe('"to $8" and "to -2" are set_to, "up $8" and "8% more" are increase_by, "$8 off" and "down 8%" are decrease_by'),
+          unit: z.enum(['dollars', 'percent']),
         }),
-        plan: async ({ sku, price }) => {
-          assertPrice(price);
+        plan: async ({ sku, ...change }) => {
           const { product, variant } = await findVariantBySku(store, sku);
+          const price = priceAfter(variant.price, change);
+          assertPrice(price);
           if (variant.price === price) {
             throw new RuleViolation('NO_CHANGE', `${variant.sku} already costs ${formatPrice(price)}.`);
           }

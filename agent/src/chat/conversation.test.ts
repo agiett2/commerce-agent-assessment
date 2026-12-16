@@ -42,7 +42,15 @@ describe('a conversation with the agent', () => {
     turn({ type: 'decision', decision: { proposalId: proposal!.id, approved } });
 
   const cancelCall = { name: 'update_order_status', args: { orderNumber: 'ORD-1001', status: 'cancelled' } };
-  const priceCall = { name: 'update_product_price', args: { sku: 'SKU-001', price: 49.99 } };
+  const setPrice = (value: unknown, sku = 'SKU-001') => ({
+    name: 'update_product_price',
+    args: { sku, change: 'set_to', value, unit: 'dollars' },
+  });
+  const decreasePrice = (value: number, unit: string) => ({
+    name: 'update_product_price',
+    args: { sku: 'SKU-001', change: 'decrease_by', value, unit },
+  });
+  const priceCall = setPrice(49.99);
 
   describe('when asked for a change', () => {
     it('proposes it without writing anything', async () => {
@@ -88,6 +96,26 @@ describe('a conversation with the agent', () => {
       const { proposals } = await say('Change the price of SKU-001 to $49.99');
       await decide(proposals[0], true);
       expect(store.writes).toEqual(['price variant-1 49.99']);
+    });
+
+    describe('by a difference', () => {
+      const discountCall = decreasePrice(10, 'percent');
+
+      it('calculates the new price and shows it on the card', async () => {
+        llm.willCall(discountCall);
+        const { proposals } = await say('Take 10% off SKU-001');
+        expect(proposals[0]?.changes).toEqual([{ field: 'Price', from: '$40.00', to: '$36.00' }]);
+        await decide(proposals[0], true);
+        expect(store.writes).toEqual(['price variant-1 36']);
+      });
+
+      it('does not apply it to a price that changed after the card was shown', async () => {
+        llm.willCall(discountCall);
+        const { proposals } = await say('Take 10% off SKU-001');
+        store.products[0]!.variants[0]!.price = 60;
+        expect((await decide(proposals[0], true)).text).toContain('changed after I proposed this');
+        expect(store.writes).toEqual([]);
+      });
     });
 
     it('changes a product description', async () => {
@@ -252,8 +280,9 @@ describe('a conversation with the agent', () => {
   describe('when the request is invalid', () => {
     it.each([
       ['an unknown order', { name: 'update_order_status', args: { orderNumber: 'ORD-1043', status: 'cancelled' } }, 'could not find order ORD-1043'],
-      ['a negative price', { name: 'update_product_price', args: { sku: 'SKU-001', price: -5 } }, 'cannot be negative'],
-      ['an unknown SKU', { name: 'update_product_price', args: { sku: 'SKU-00', price: 5 } }, 'No product has the SKU'],
+      ['a negative price', setPrice(-5), 'cannot be negative'],
+      ['a discount larger than the price', decreasePrice(41, 'dollars'), 'cannot be negative'],
+      ['an unknown SKU', setPrice(5, 'SKU-00'), 'No product has the SKU'],
       ['a forbidden transition', { name: 'update_order_status', args: { orderNumber: '1001', status: 'delivered' } }, 'cannot become delivered'],
       ['a refund', { name: 'update_order_status', args: { orderNumber: '1001', status: 'refunded' } }, 'cannot make refunds'],
     ])('gives the model a clear reason for %s', async (_, call, reason) => {
@@ -270,9 +299,15 @@ describe('a conversation with the agent', () => {
       expect(store.writes).toEqual([]);
     });
 
+    it('accepts a price that the model sent as text, but not a calculation', async () => {
+      llm.willCall(setPrice('49.99')).willCall(setPrice('40 * 0.9')).willSay('What should it cost?');
+      expect((await say('the black one')).proposals[0]?.changes[0]?.to).toBe('$49.99');
+      expect((await say('10% off')).proposals).toEqual([]);
+    });
+
     it('lets the model recover from arguments that do not match the schema', async () => {
       llm
-        .willCall({ name: 'update_product_price', args: { sku: 'SKU-001', price: 'cheap' } })
+        .willCall(setPrice('cheap'))
         .willCall(priceCall);
       const { proposals } = await say('Change the price');
       expect(proposals).toHaveLength(1);
