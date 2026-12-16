@@ -8,6 +8,7 @@ import { OllamaLlm } from './llm/services/ollama-llm.service.js';
 import { createLogger } from './logger.js';
 import { StoreClient } from './store/services/store-client.service.js';
 import { startTracing } from './tracing.js';
+import { IAgentConfigs } from './agent/models/agent.model.js';
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
@@ -29,9 +30,16 @@ async function main(): Promise<void> {
   const sessions = await createSessionService(config);
   startSessionCleaner(sessions, config.SESSION_TTL_MINUTES * 60_000, logger);
 
+  const agent: IAgentConfigs =  {
+    llm,
+    store, 
+    logger, 
+    maxOutputTokens: config.AGENT_MAX_OUTPUT_TOKENS 
+  }
+
   const app = createApp({
     chat: new ChatService(
-      createStoreAgent({ llm, store, logger, maxOutputTokens: config.AGENT_MAX_OUTPUT_TOKENS }),
+      createStoreAgent(agent),
       sessions,
       { turnTimeoutMs: config.TURN_TIMEOUT_MS, maxSteps: config.AGENT_MAX_STEPS },
       logger,
