@@ -96,7 +96,33 @@ The agent was improved against these same requests, so expect a lower score on n
 
 - `GET /agent/health`: the process is up. `GET /agent/ready`: the store API and the model are available.
 - Logs are JSON. Every applied change is logged with its old and new value.
+- Lines about a tool call carry the session ID and tool call ID, and the trace ID when tracing is on.
 - Each turn has a time limit (`TURN_TIMEOUT_MS`), a maximum number of model calls (`AGENT_MAX_STEPS`) and a maximum reply length per call (`AGENT_MAX_OUTPUT_TOKENS`). Reaching either maximum is logged as a warning, and the chat tells the administrator. Requests are rate limited per client address. Idle conversations are deleted after two hours.
+
+### Tracing
+
+Off by default. To see traces locally, start the viewer and point the agent at it:
+
+```bash
+docker compose --profile tracing up -d jaeger
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 npm run dev
+```
+
+Then open <http://localhost:16686> and choose the service `store-agent`. With containers, use `OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 docker compose --profile tracing up --build`. Any other OpenTelemetry collector works too.
+
+Each turn is one trace. ADK creates the spans, and the agent adds the attributes that start with `store.`:
+
+| Span | Shows |
+| --- | --- |
+| `invoke_workflow` (the turn) | Duration, session ID, and what the administrator typed (`store.user.query`) |
+| `generate_content` | Each model call: duration, model, tokens in and out, why it stopped |
+| `execute_tool` | Each tool call: duration, tool, tool call ID, `store.tool.status` and `store.tool.error` |
+
+- `store.tool.status` tells whether a change was proposed, applied, declined or refused. `store.tool.error` gives the reason, for example `STALE_PROPOSAL`.
+- Pressing Confirm is a turn of its own. Search for the tool call ID to find the proposal and its approval together.
+- Only real failures, such as the store not answering, are marked as errors. A refused request is normal.
+- If the collector is down, the chat is not affected. The agent logs a warning, and those spans may be lost.
+- Replies and tool results are never recorded, because they contain customer data. The administrator's own message is, and may mention a customer, so limit who can read the traces and how long they are kept.
 
 ## Known limitations
 

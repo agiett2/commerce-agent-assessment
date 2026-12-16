@@ -6,6 +6,10 @@ describe('loadConfig', () => {
     expect(loadConfig({})).toMatchObject({ AGENT_MAX_STEPS: 8, AGENT_MAX_OUTPUT_TOKENS: 2048 });
   });
 
+  it('rejects a collector address that is not a URL', () => {
+    expect(() => loadConfig({ OTEL_EXPORTER_OTLP_ENDPOINT: 'localhost' })).toThrow('OTEL_EXPORTER_OTLP_ENDPOINT');
+  });
+
   it.each([
     ['AGENT_MAX_STEPS', { AGENT_MAX_STEPS: '0' }],
     ['AGENT_MAX_OUTPUT_TOKENS', { AGENT_MAX_OUTPUT_TOKENS: '-1' }],

@@ -1,5 +1,6 @@
 import { BaseLlm, type BaseLlmConnection, type LlmRequest, type LlmResponse } from '@google/adk';
 import { type Content, FinishReason, type Part, type Tool } from '@google/genai';
+import { trace } from '@opentelemetry/api';
 import type { IOllamaChunk } from '../models/ollama.model.js';
 import { textOf, toOllamaMessages, toOllamaTool } from '../utils/ollama-protocol.util.js';
 
@@ -40,6 +41,8 @@ export class OllamaLlm extends BaseLlm {
   }
 
   private async *generate(request: LlmRequest, stream: boolean, signal?: AbortSignal): AsyncGenerator<LlmResponse> {
+    // ADK assumes that every model it does not know is Gemini.
+    trace.getActiveSpan()?.setAttribute('gen_ai.provider.name', 'ollama');
     let text = '';
     const toolCalls: Part[] = [];
     let last: IOllamaChunk = {};

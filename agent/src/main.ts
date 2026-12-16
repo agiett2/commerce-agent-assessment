@@ -7,6 +7,7 @@ import { createApp } from './http/app.js';
 import { OllamaLlm } from './llm/services/ollama-llm.service.js';
 import { createLogger } from './logger.js';
 import { StoreClient } from './store/services/store-client.service.js';
+import { startTracing } from './tracing.js';
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
@@ -14,6 +15,9 @@ async function main(): Promise<void> {
   const config = loadConfig();
   const logger = createLogger(config.LOG_LEVEL);
   setLogLevel(LogLevel.WARN);
+  const stopTracing = config.OTEL_EXPORTER_OTLP_ENDPOINT
+    ? startTracing(config.OTEL_EXPORTER_OTLP_ENDPOINT, logger)
+    : async () => {};
 
   const store = new StoreClient({ baseUrl: config.STORE_API_URL });
   const llm = new OllamaLlm({
@@ -44,7 +48,7 @@ async function main(): Promise<void> {
   // Let running turns finish so that approved changes are recorded.
   const shutDown = () => {
     logger.info('shutting down');
-    server.close(() => process.exit(0));
+    server.close(() => void stopTracing().finally(() => process.exit(0)));
     setTimeout(() => process.exit(1), SHUTDOWN_GRACE_MS).unref();
   };
   process.once('SIGTERM', shutDown);

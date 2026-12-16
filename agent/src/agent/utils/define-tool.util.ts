@@ -1,4 +1,5 @@
 import { type Context, FunctionTool } from '@google/adk';
+import { SpanStatusCode, trace } from '@opentelemetry/api';
 import type { z } from 'zod';
 import { RuleViolation } from '../../domain/models/errors.model.js';
 import type { Logger } from '../../logger.js';
@@ -46,7 +47,7 @@ export function defineReadTool<Schema extends z.ZodObject>(definition: IReadTool
  * The model therefore can never write to the store by itself.
  */
 export function defineWriteTool<Schema extends z.ZodObject>(definition: IWriteToolDefinition<Schema>, logger: Logger) {
-  return createTool(definition, logger, async (input, context) => {
+  return createTool(definition, logger, async (input, context, log) => {
     const approvalKey = `proposal:${context.functionCallId}`;
     const decision = context.toolConfirmation;
 
@@ -82,7 +83,7 @@ export function defineWriteTool<Schema extends z.ZodObject>(definition: IWriteTo
     }
 
     const message = await plan.apply();
-    logger.info({ tool: definition.name, title: plan.title, changes: plan.changes }, 'store change applied');
+    log.info({ title: plan.title, changes: plan.changes }, 'store change applied');
     return { status: 'applied', message };
   });
 }
@@ -90,7 +91,7 @@ export function defineWriteTool<Schema extends z.ZodObject>(definition: IWriteTo
 function createTool<Schema extends z.ZodObject>(
   { name, description, parameters }: IToolDefinition<Schema>,
   logger: Logger,
-  run: (input: z.infer<Schema>, context: Context) => Promise<ToolResult>,
+  run: (input: z.infer<Schema>, context: Context, log: Logger) => Promise<ToolResult>,
 ) {
   return new FunctionTool({
     name,
@@ -98,26 +99,41 @@ function createTool<Schema extends z.ZodObject>(
     parameters: parameters as z.ZodObject,
     execute: async (input, context): Promise<ToolResult> => {
       if (!context) throw new Error(`Tool ${name} was called without a context`);
+      // The tool call ID is the same when a change is proposed and when it is approved.
+      const log = logger.child({ tool: name, sessionId: context.sessionId, toolCallId: context.functionCallId });
       try {
-        return await run(input as z.infer<Schema>, context);
+        const result = await run(input as z.infer<Schema>, context, log);
+        traceOutcome(result.status);
+        return result;
       } catch (error) {
         const wasApproved = context.toolConfirmation?.confirmed === true;
-        return {
-          status: wasApproved ? 'failed' : 'error',
-          message: describeError(error, name, wasApproved, logger),
-        };
+        const status = wasApproved ? 'failed' : 'error';
+        traceOutcome(status, error);
+        return { status, message: describeError(error, wasApproved, log) };
       }
     },
   });
 }
 
-function describeError(error: unknown, tool: string, wasApproved: boolean, logger: Logger): string {
+/** Adds what ADK's span for the tool call cannot know: whether the change was proposed, applied or refused. */
+function traceOutcome(status: ToolResult['status'], error?: unknown): void {
+  const span = trace.getActiveSpan();
+  span?.setAttribute('store.tool.status', status);
+  if (error === undefined) return;
+
+  const isRefusal = error instanceof RuleViolation || error instanceof StoreApiError;
+  span?.setAttribute('store.tool.error', isRefusal ? error.code : error instanceof Error ? error.name : 'UNKNOWN');
+  // Refusing an invalid request is normal, so only real failures mark the span as an error.
+  if (!isRefusal) span?.setStatus({ code: SpanStatusCode.ERROR });
+}
+
+function describeError(error: unknown, wasApproved: boolean, log: Logger): string {
   if (error instanceof RuleViolation) return error.message;
   if (error instanceof StoreApiError) {
-    logger.warn({ tool, code: error.code, status: error.status }, 'store API rejected request');
+    log.warn({ code: error.code, status: error.status }, 'store API rejected request');
     return `The store refused this: ${error.message}.`;
   }
-  logger.error({ tool, err: error }, 'tool failed');
+  log.error({ err: error }, 'tool failed');
   if (error instanceof StoreUnavailableError) {
     return wasApproved
       ? 'The store API did not respond, so I cannot tell whether the change was saved. Please check before trying again.'

@@ -4,6 +4,7 @@ import type { Logger } from '../../logger.js';
 import type { IDecision } from '../models/contract.model.js';
 import { ChatError } from '../models/errors.model.js';
 import { GuardrailsPlugin } from '../plugins/guardrails.plugin.js';
+import { TraceQueryPlugin } from '../plugins/trace-query.plugin.js';
 import { TypedApprovalPlugin } from '../plugins/typed-approval.plugin.js';
 import { assertAwaitingDecision, toDecisionContent } from '../utils/proposals.util.js';
 
@@ -38,6 +39,7 @@ export class ChatService {
       sessionService: sessions,
       plugins: [
         new ContextFilterPlugin({ numInvocationsToKeep: REMEMBERED_TURNS }),
+        new TraceQueryPlugin(),
         new TypedApprovalPlugin(),
         new GuardrailsPlugin(logger),
       ],
@@ -56,7 +58,12 @@ export class ChatService {
         userId: ADMIN_USER_ID,
         sessionId,
         newMessage,
-        runConfig: { streamingMode: StreamingMode.SSE, maxLlmCalls: this.limits.maxSteps },
+        runConfig: {
+          streamingMode: StreamingMode.SSE,
+          maxLlmCalls: this.limits.maxSteps,
+          // Replies and tool results contain customer data. TraceQueryPlugin adds only the question.
+          telemetry: { captureMessageContent: 'NO_CONTENT' },
+        },
         // An approved write must run to completion and be recorded even if the browser disconnects.
         abortSignal: input.type === 'decision' ? timeout : AbortSignal.any([timeout, clientGone]),
       });

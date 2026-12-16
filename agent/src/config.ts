@@ -10,6 +10,8 @@ const ConfigSchema = z.object({
   OLLAMA_CONTEXT_TOKENS: z.coerce.number().int().min(4096).default(8192),
   AGENT_MAX_STEPS: z.coerce.number().int().min(2).default(8),
   AGENT_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(256).default(2048),
+  /** An OpenTelemetry collector. Unset means no tracing. */
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
   SESSION_DB_URL: z.string().optional(),
   SESSION_TTL_MINUTES: z.coerce.number().positive().default(120),
   TURN_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
