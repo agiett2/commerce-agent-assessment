@@ -20,6 +20,7 @@ interface IReadToolDefinition<Schema extends z.ZodObject> extends IToolDefinitio
 export interface IChangePlan {
   title: string;
   context?: string;
+  /** Everything `apply` writes, because the administrator approves only what the card shows. */
   changes: IChange[];
   warnings?: string[];
   /** Performs the write and returns a sentence describing what happened. */
@@ -40,7 +41,7 @@ export function defineReadTool<Schema extends z.ZodObject>(definition: IReadTool
  *
  * 1. The model calls the tool. The change is planned, shown to the administrator, and the turn ends.
  * 2. The administrator decides. ADK calls the tool again with the original arguments.
- * 3. The change is planned again from fresh data and applied only if it still matches what was shown.
+ * 3. The change is planned again from fresh data and applied only if the whole card would still look the same.
  *
  * The model therefore can never write to the store by itself.
  */
@@ -54,15 +55,16 @@ export function defineWriteTool<Schema extends z.ZodObject>(definition: IWriteTo
     }
 
     const plan = await definition.plan(input);
-    const fingerprint = JSON.stringify(plan.changes);
+    const proposal: Omit<IProposal, 'id'> = {
+      title: plan.title,
+      context: plan.context,
+      changes: plan.changes,
+      warnings: plan.warnings ?? [],
+    };
+    // Covers the whole card: an approval given without seeing a warning must not count.
+    const fingerprint = JSON.stringify(proposal);
 
     if (!decision) {
-      const proposal: Omit<IProposal, 'id'> = {
-        title: plan.title,
-        context: plan.context,
-        changes: plan.changes,
-        warnings: plan.warnings ?? [],
-      };
       context.state.set(approvalKey, fingerprint);
       context.requestConfirmation({ hint: plan.title, payload: proposal });
       context.actions.skipSummarization = true;

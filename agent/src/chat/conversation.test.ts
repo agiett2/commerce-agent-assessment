@@ -115,6 +115,36 @@ describe('a conversation with the agent', () => {
       expect(store.writes).toEqual([]);
     });
 
+    it('refuses to apply a proposal when its warnings no longer match', async () => {
+      store.orders[0]!.paymentStatus = 'pending';
+      llm.willCall(cancelCall);
+      const { proposals } = await say('Cancel order ORD-1001');
+      expect(proposals[0]?.warnings).toHaveLength(1);
+      store.orders[0]!.paymentStatus = 'paid';
+      const reply = await decide(proposals[0], true);
+      expect(reply.text).toContain('changed after I proposed this');
+      expect(store.writes).toEqual([]);
+    });
+
+    it.each([
+      ['cancelled', 'cancel order-1 and restock: Out of stock'],
+      ['on_hold', 'status order-1 on_hold: Out of stock'],
+    ])('shows the reason that is saved with a change to %s', async (status, write) => {
+      llm.willCall({ name: 'update_order_status', args: { orderNumber: 'ORD-1001', status, reason: ' Out of stock ' } });
+      const { proposals } = await say('It is out of stock');
+      expect(proposals[0]?.changes[1]).toEqual({ field: 'Reason', from: 'none', to: 'Out of stock' });
+      await decide(proposals[0], true);
+      expect(store.writes).toEqual([write]);
+    });
+
+    it('leaves out a blank reason', async () => {
+      llm.willCall({ name: 'update_order_status', args: { ...cancelCall.args, reason: ' ' } });
+      const { proposals } = await say('Cancel order ORD-1001');
+      expect(proposals[0]?.changes).toHaveLength(1);
+      await decide(proposals[0], true);
+      expect(store.writes).toEqual(['cancel order-1 and restock']);
+    });
+
     it('does not apply the same proposal twice', async () => {
       llm.willCall(priceCall);
       const { proposals } = await say('Change the price');

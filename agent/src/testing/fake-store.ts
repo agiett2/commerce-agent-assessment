@@ -21,13 +21,16 @@ export class FakeStore extends StoreClient {
     return page(this.orders.filter((order) => !filter.status || order.status === filter.status));
   }
 
-  override async updateOrderStatus(orderId: string, status: OrderStatus): Promise<IOrder> {
-    this.recordWrite(`status ${orderId} ${status}`);
+  override async updateOrderStatus(orderId: string, status: OrderStatus, reason?: string): Promise<IOrder> {
+    this.recordWrite(`status ${orderId} ${status}${reason ? `: ${reason}` : ''}`);
     return Object.assign(this.orders.find(({ id }) => id === orderId)!, { status });
   }
 
-  override async cancelOrder(orderId: string, { restockItems }: { restockItems: boolean }): Promise<IOrder> {
-    this.recordWrite(`cancel ${orderId}${restockItems ? ' and restock' : ''}`);
+  override async cancelOrder(
+    orderId: string,
+    { restockItems, reason }: { restockItems: boolean; reason?: string },
+  ): Promise<IOrder> {
+    this.recordWrite(`cancel ${orderId}${restockItems ? ' and restock' : ''}${reason ? `: ${reason}` : ''}`);
     return Object.assign(this.orders.find(({ id }) => id === orderId)!, { status: 'cancelled' });
   }
 

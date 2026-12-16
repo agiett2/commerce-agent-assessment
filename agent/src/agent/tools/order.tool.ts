@@ -62,14 +62,18 @@ export function createOrderTools(store: StoreClient, logger: Logger) {
           const order = await requireOrder(store, input.orderNumber);
           assertTransition(order, input.status);
           const isCancellation = input.status === 'cancelled';
+          const reason = input.reason?.trim() || undefined;
           return {
             title: isCancellation ? `Cancel order ${order.orderNumber}` : `Update order ${order.orderNumber}`,
             context: `${order.customerEmail}, ${formatPrice(order.grandTotal)}, placed ${dateOf(order)}`,
-            changes: [{ field: 'Status', from: humanize(order.status), to: humanize(input.status) }],
+            changes: [
+              { field: 'Status', from: humanize(order.status), to: humanize(input.status) },
+              ...(reason ? [{ field: 'Reason', from: 'none', to: reason }] : []),
+            ],
             warnings: statusWarnings(order, input.status),
             apply: async () => {
-              if (isCancellation) await store.cancelOrder(order.id, { restockItems: restocksOnCancel(order), reason: input.reason });
-              else await store.updateOrderStatus(order.id, input.status, input.reason);
+              if (isCancellation) await store.cancelOrder(order.id, { restockItems: restocksOnCancel(order), reason });
+              else await store.updateOrderStatus(order.id, input.status, reason);
               return `Done. Order ${order.orderNumber} is now ${humanize(input.status)} (was ${humanize(order.status)}).`;
             },
           };

@@ -58,7 +58,7 @@ In `agent/src` and `admin-ui/src/app`, each feature groups its files by type, an
 
 1. The model picks an update tool and its arguments.
 2. The tool validates the request against current data. If it is invalid, the model explains why. If it is valid, the chat shows a card with the old and new values, and the turn ends.
-3. The administrator presses **Confirm**. The stored call runs again, the request is validated again, and it is applied only if it still matches the card.
+3. The administrator presses **Confirm**. The stored call runs again, the request is validated again, and it is applied only if everything on the card, including the warnings, is still the same.
 4. The reply comes from the tool, not the model, and the dashboard refreshes.
 
 ### Design decisions
@@ -86,5 +86,6 @@ Describe it with `defineReadTool` or `defineWriteTool` (from `agent/src/agent/ut
 - **The store server cannot be scaled out.** It keeps its data in JSON files. Only the agent service can run as several replicas.
 - **The manual controls are less strict than the chat.** The dashboard's status menu still allows any transition, as before, because the store API does.
 - **Shipping an order only changes its status.** It does not create a shipment record, so cancelling a partially shipped order without one restocks nothing and the stock must be adjusted by hand. Refunds are not supported.
+- **A change made at the same moment can be overwritten.** The data is checked again just before a write, but the store API has no conditional updates to rule out a change in between.
 - **Rate limits and the one-turn-at-a-time check are per replica.**
 - **Reloading the page starts a new conversation.**
