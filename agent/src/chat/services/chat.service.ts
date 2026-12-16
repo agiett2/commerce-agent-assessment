@@ -1,7 +1,7 @@
 import { type BaseSessionService, ContextFilterPlugin, type Event, type LlmAgent, Runner, StreamingMode } from '@google/adk';
 import type { Content } from '@google/genai';
 import type { Logger } from '../../logger.js';
-import type { Decision } from '../models/contract.model.js';
+import type { IDecision } from '../models/contract.model.js';
 import { ChatError } from '../models/errors.model.js';
 import { GuardrailsPlugin } from '../plugins/guardrails.plugin.js';
 import { TypedApprovalPlugin } from '../plugins/typed-approval.plugin.js';
@@ -13,9 +13,9 @@ export const ADMIN_USER_ID = 'admin';
 
 const REMEMBERED_TURNS = 12;
 
-export type ChatInput = { type: 'text'; text: string } | { type: 'decision'; decision: Decision };
+export type ChatInput = { type: 'text'; text: string } | { type: 'decision'; decision: IDecision };
 
-export interface ChatLimits {
+export interface IChatLimits {
   turnTimeoutMs: number;
   /** Model calls per turn. Stops a confused model from calling tools forever. */
   maxSteps: number;
@@ -29,7 +29,7 @@ export class ChatService {
   constructor(
     agent: LlmAgent,
     private readonly sessions: BaseSessionService,
-    private readonly limits: ChatLimits,
+    private readonly limits: IChatLimits,
     logger: Logger,
   ) {
     this.runner = new Runner({

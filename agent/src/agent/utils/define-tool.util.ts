@@ -3,35 +3,35 @@ import type { z } from 'zod';
 import { RuleViolation } from '../../domain/models/errors.model.js';
 import type { Logger } from '../../logger.js';
 import { StoreApiError, StoreUnavailableError } from '../../store/services/store-client.service.js';
-import type { Change, Proposal } from '../models/proposal.model.js';
+import type { IChange, IProposal } from '../models/proposal.model.js';
 import type { ToolResult } from '../models/tool-result.model.js';
 
-interface ToolDefinition<Schema extends z.ZodObject> {
+interface IToolDefinition<Schema extends z.ZodObject> {
   name: string;
   description: string;
   parameters: Schema;
 }
 
-interface ReadToolDefinition<Schema extends z.ZodObject> extends ToolDefinition<Schema> {
+interface IReadToolDefinition<Schema extends z.ZodObject> extends IToolDefinition<Schema> {
   read: (input: z.infer<Schema>) => Promise<unknown>;
 }
 
 /** A fully validated change that has not been made yet. */
-export interface ChangePlan {
+export interface IChangePlan {
   title: string;
   context?: string;
-  changes: Change[];
+  changes: IChange[];
   warnings?: string[];
   /** Performs the write and returns a sentence describing what happened. */
   apply: () => Promise<string>;
 }
 
-interface WriteToolDefinition<Schema extends z.ZodObject> extends ToolDefinition<Schema> {
+interface IWriteToolDefinition<Schema extends z.ZodObject> extends IToolDefinition<Schema> {
   /** Validates the request against current store data. Must not modify anything. */
-  plan: (input: z.infer<Schema>) => Promise<ChangePlan>;
+  plan: (input: z.infer<Schema>) => Promise<IChangePlan>;
 }
 
-export function defineReadTool<Schema extends z.ZodObject>(definition: ReadToolDefinition<Schema>, logger: Logger) {
+export function defineReadTool<Schema extends z.ZodObject>(definition: IReadToolDefinition<Schema>, logger: Logger) {
   return createTool(definition, logger, async (input) => ({ status: 'ok', data: await definition.read(input) }));
 }
 
@@ -44,7 +44,7 @@ export function defineReadTool<Schema extends z.ZodObject>(definition: ReadToolD
  *
  * The model therefore can never write to the store by itself.
  */
-export function defineWriteTool<Schema extends z.ZodObject>(definition: WriteToolDefinition<Schema>, logger: Logger) {
+export function defineWriteTool<Schema extends z.ZodObject>(definition: IWriteToolDefinition<Schema>, logger: Logger) {
   return createTool(definition, logger, async (input, context) => {
     const approvalKey = `proposal:${context.functionCallId}`;
     const decision = context.toolConfirmation;
@@ -57,7 +57,7 @@ export function defineWriteTool<Schema extends z.ZodObject>(definition: WriteToo
     const fingerprint = JSON.stringify(plan.changes);
 
     if (!decision) {
-      const proposal: Omit<Proposal, 'id'> = {
+      const proposal: Omit<IProposal, 'id'> = {
         title: plan.title,
         context: plan.context,
         changes: plan.changes,
@@ -86,7 +86,7 @@ export function defineWriteTool<Schema extends z.ZodObject>(definition: WriteToo
 }
 
 function createTool<Schema extends z.ZodObject>(
-  { name, description, parameters }: ToolDefinition<Schema>,
+  { name, description, parameters }: IToolDefinition<Schema>,
   logger: Logger,
   run: (input: z.infer<Schema>, context: Context) => Promise<ToolResult>,
 ) {

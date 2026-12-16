@@ -1,13 +1,13 @@
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { inject, Service, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import type { Order, OrderStatus, Product, ProductChanges } from '../models/store.model';
+import type { IOrder, OrderStatus, IProduct, ProductChanges } from '../models/store.model';
 
-interface Page<T> {
+interface IPage<T> {
   data: { data: T[] };
 }
 
-const itemsOf = <T>(response: unknown): T[] => (response as Page<T>).data.data;
+const itemsOf = <T>(response: unknown): T[] => (response as IPage<T>).data.data;
 
 /** Single source of store data, so the panels and the chat always show the same state. */
 @Service()
@@ -16,17 +16,17 @@ export class StoreService {
 
   readonly productSearch = signal('');
 
-  readonly orders = httpResource<Order[]>(
+  readonly orders = httpResource<IOrder[]>(
     () => ({ url: '/api/orders', params: { limit: 10, sortBy: 'createdAt', sortOrder: 'desc' } }),
-    { parse: itemsOf<Order> },
+    { parse: itemsOf<IOrder> },
   );
 
-  readonly products = httpResource<Product[]>(
+  readonly products = httpResource<IProduct[]>(
     () => ({
       url: '/api/products',
       params: { limit: 50, sortBy: 'name', sortOrder: 'asc', search: this.productSearch() },
     }),
-    { parse: itemsOf<Product> },
+    { parse: itemsOf<IProduct> },
   );
 
   reload(): void {

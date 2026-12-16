@@ -1,4 +1,4 @@
-import type { Order, OrderStatus } from '../../store/models/store.model.js';
+import type { IOrder, OrderStatus } from '../../store/models/store.model.js';
 import { RuleViolation } from '../models/errors.model.js';
 
 /**
@@ -25,7 +25,7 @@ export function allowedNextStatuses(status: OrderStatus): readonly OrderStatus[]
   return ALLOWED_TRANSITIONS[status];
 }
 
-export function assertTransition(order: Order, next: OrderStatus): void {
+export function assertTransition(order: IOrder, next: OrderStatus): void {
   if (order.status === next) {
     throw new RuleViolation('NO_CHANGE', `Order ${order.orderNumber} is already ${humanize(next)}.`);
   }
@@ -52,7 +52,7 @@ export function assertTransition(order: Order, next: OrderStatus): void {
  * recorded shipment, but changing a status to shipped records none, so it would also return items
  * that have already left the warehouse.
  */
-export function restocksOnCancel({ status, fulfillmentStatus }: Order): boolean {
+export function restocksOnCancel({ status, fulfillmentStatus }: IOrder): boolean {
   if (status === 'shipped') return false;
   return status !== 'partially_shipped' || fulfillmentStatus !== 'unfulfilled';
 }

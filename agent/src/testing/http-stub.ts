@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import { onTestFinished } from 'vitest';
 
-export interface RecordedRequest {
+export interface IRecordedRequest {
   method?: string;
   url?: string;
   body: unknown;
@@ -11,8 +11,8 @@ export interface RecordedRequest {
 /** Starts a throwaway HTTP server for one test. */
 export async function startStub(
   respond: (response: ServerResponse, request: IncomingMessage) => void,
-): Promise<{ url: string; requests: RecordedRequest[] }> {
-  const requests: RecordedRequest[] = [];
+): Promise<{ url: string; requests: IRecordedRequest[] }> {
+  const requests: IRecordedRequest[] = [];
   const server = createServer(async (request, response) => {
     let body = '';
     for await (const chunk of request) body += chunk;

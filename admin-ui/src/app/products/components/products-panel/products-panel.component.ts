@@ -1,6 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
-import { defaultVariant, type Product } from '../../../store/models/store.model';
+import { defaultVariant, type IProduct } from '../../../store/models/store.model';
 import { describeError, StoreService } from '../../../store/services/store.service';
 import { ProductEditor } from '../product-editor/product-editor.component';
 
@@ -59,7 +59,7 @@ export class ProductsPanel {
   protected readonly describeError = describeError;
   protected readonly defaultVariant = defaultVariant;
   protected readonly products = this.store.products;
-  protected readonly editing = signal<Product | undefined>(undefined);
+  protected readonly editing = signal<IProduct | undefined>(undefined);
 
   protected searchFor(term: string): void {
     clearTimeout(this.searchTimer);

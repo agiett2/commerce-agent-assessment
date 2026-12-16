@@ -1,5 +1,5 @@
 import { inject, Service, signal } from '@angular/core';
-import type { ChatMessage, Proposal } from '@agent/contract';
+import type { ChatMessage, IProposal } from '@agent/contract';
 import { Chat } from '@ai-sdk/angular';
 import { DefaultChatTransport } from 'ai';
 import { StoreService } from '../../store/services/store.service';
@@ -18,7 +18,7 @@ export class ChatSession {
     void this.chat().sendMessage({ text });
   }
 
-  decide(proposal: Proposal, approved: boolean): void {
+  decide(proposal: IProposal, approved: boolean): void {
     void this.chat().sendMessage({
       role: 'user',
       parts: [{ type: 'data-decision', data: { proposalId: proposal.id, approved } }],

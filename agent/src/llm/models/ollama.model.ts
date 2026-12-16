@@ -1,19 +1,19 @@
 /** Wire types for Ollama's /api/chat. */
 
-export interface OllamaMessage {
+export interface IOllamaMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string;
   tool_calls?: { function: { name: string; arguments: Record<string, unknown> } }[];
   tool_name?: string;
 }
 
-export interface OllamaTool {
+export interface IOllamaTool {
   type: 'function';
   function: { name: string; description: string; parameters: unknown };
 }
 
-export interface OllamaChunk {
-  message?: Pick<OllamaMessage, 'content' | 'tool_calls'>;
+export interface IOllamaChunk {
+  message?: Pick<IOllamaMessage, 'content' | 'tool_calls'>;
   done?: boolean;
   done_reason?: string;
   prompt_eval_count?: number;

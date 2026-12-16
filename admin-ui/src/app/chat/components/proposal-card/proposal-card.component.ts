@@ -1,5 +1,5 @@
 import { Component, input, output } from '@angular/core';
-import type { Proposal } from '@agent/contract';
+import type { IProposal } from '@agent/contract';
 
 /** Shows a change the agent wants to make and asks the administrator to approve it. */
 @Component({
@@ -44,7 +44,7 @@ import type { Proposal } from '@agent/contract';
   styleUrl: './proposal-card.component.css',
 })
 export class ProposalCard {
-  readonly proposal = input.required<Proposal>();
+  readonly proposal = input.required<IProposal>();
   readonly decision = input<boolean>();
   readonly disabled = input(false);
   readonly decided = output<boolean>();

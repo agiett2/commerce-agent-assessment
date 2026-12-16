@@ -16,7 +16,7 @@ export const ORDER_STATUSES = [
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-export interface Order {
+export interface IOrder {
   id: string;
   orderNumber: string;
   status: OrderStatus;
@@ -28,22 +28,22 @@ export interface Order {
   createdAt: string;
 }
 
-export interface ProductVariant {
+export interface IProductVariant {
   id: string;
   sku: string;
   name: string;
   price: number;
 }
 
-export interface Product {
+export interface IProduct {
   id: string;
   name: string;
   description: string;
   status: string;
-  variants: ProductVariant[];
+  variants: IProductVariant[];
 }
 
-export interface Page<T> {
+export interface IPage<T> {
   data: T[];
   pagination: { totalItems: number };
 }

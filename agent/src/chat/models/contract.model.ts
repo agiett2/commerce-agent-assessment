@@ -1,13 +1,13 @@
 import type { UIMessage } from 'ai';
-import type { Proposal } from '../../agent/models/proposal.model.js';
+import type { IProposal } from '../../agent/models/proposal.model.js';
 
 /**
  * Types shared with the admin UI, which imports this file directly. Keep it free of runtime code.
  */
 
-export type { Proposal };
+export type { IProposal };
 
-export interface Decision {
+export interface IDecision {
   proposalId: string;
   approved: boolean;
 }
@@ -16,9 +16,9 @@ export type ChatMessage = UIMessage<
   unknown,
   {
     /** Agent to UI: render a confirmation card. */
-    proposal: Proposal;
+    proposal: IProposal;
     /** UI to agent: the administrator's answer to a proposal. */
-    decision: Decision;
+    decision: IDecision;
     /** Agent to UI: store data was modified, so anything on screen may be out of date. */
     storeChanged: Record<string, never>;
   }

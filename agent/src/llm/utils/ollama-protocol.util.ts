@@ -1,15 +1,15 @@
 import type { Content, FunctionDeclaration, Part, Schema } from '@google/genai';
-import type { OllamaMessage, OllamaTool } from '../models/ollama.model.js';
+import type { IOllamaMessage, IOllamaTool } from '../models/ollama.model.js';
 
 /** Conversions from the Gemini-style types ADK uses to Ollama's wire types. */
 
-export function toOllamaMessages(contents: Content[]): OllamaMessage[] {
+export function toOllamaMessages(contents: Content[]): IOllamaMessage[] {
   return contents.flatMap(toMessages);
 }
 
 /** One ADK content can hold several tool responses, each of which is its own Ollama message. */
-function toMessages({ role, parts = [] }: Content): OllamaMessage[] {
-  const messages: OllamaMessage[] = parts
+function toMessages({ role, parts = [] }: Content): IOllamaMessage[] {
+  const messages: IOllamaMessage[] = parts
     .filter((part) => part.functionResponse)
     .map(({ functionResponse }) => ({
       role: 'tool',
@@ -39,7 +39,7 @@ export function textOf(parts: Part[] = []): string {
     .join('');
 }
 
-export function toOllamaTool(declaration: FunctionDeclaration): OllamaTool {
+export function toOllamaTool(declaration: FunctionDeclaration): IOllamaTool {
   return {
     type: 'function',
     function: {

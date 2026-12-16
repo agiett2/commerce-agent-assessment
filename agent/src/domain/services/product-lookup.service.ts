@@ -1,5 +1,5 @@
 import type { StoreClient } from '../../store/services/store-client.service.js';
-import type { Product, ProductVariant } from '../../store/models/store.model.js';
+import type { IProduct, IProductVariant } from '../../store/models/store.model.js';
 import { RuleViolation } from '../models/errors.model.js';
 
 const MAX_CANDIDATES = 10;
@@ -8,7 +8,7 @@ const MAX_CANDIDATES = 10;
 export async function findVariantBySku(
   store: StoreClient,
   sku: string,
-): Promise<{ product: Product; variant: ProductVariant }> {
+): Promise<{ product: IProduct; variant: IProductVariant }> {
   const { data: products } = await store.searchProducts(sku.trim(), MAX_CANDIDATES);
   for (const product of products) {
     const variant = product.variants.find((candidate) => equalsIgnoreCase(candidate.sku, sku));
@@ -18,7 +18,7 @@ export async function findVariantBySku(
 }
 
 /** Resolves a SKU or product name, refusing to guess when several products match. */
-export async function findProduct(store: StoreClient, skuOrName: string): Promise<Product> {
+export async function findProduct(store: StoreClient, skuOrName: string): Promise<IProduct> {
   const { data: products } = await store.searchProducts(skuOrName.trim(), MAX_CANDIDATES);
 
   const exact = products.filter(

@@ -1,6 +1,6 @@
 import { afterNextRender, Component, type ElementRef, inject, input, type OnInit, output, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { defaultVariant, type Product } from '../../../store/models/store.model';
+import { defaultVariant, type IProduct } from '../../../store/models/store.model';
 import { describeError, StoreService } from '../../../store/services/store.service';
 
 const text = () => new FormControl('', { nonNullable: true });
@@ -44,7 +44,7 @@ const text = () => new FormControl('', { nonNullable: true });
   styleUrl: './product-editor.component.css',
 })
 export class ProductEditor implements OnInit {
-  readonly product = input.required<Product>();
+  readonly product = input.required<IProduct>();
   readonly closed = output<void>();
 
   private readonly store = inject(StoreService);

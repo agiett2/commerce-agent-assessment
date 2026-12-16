@@ -4,7 +4,7 @@ import { findProduct, findVariantBySku } from '../../domain/services/product-loo
 import { assertPrice, formatPrice, normalizeDescription, priceWarnings } from '../../domain/rules/product.rules.js';
 import type { Logger } from '../../logger.js';
 import type { StoreClient } from '../../store/services/store-client.service.js';
-import type { Product } from '../../store/models/store.model.js';
+import type { IProduct } from '../../store/models/store.model.js';
 import { defineReadTool, defineWriteTool } from '../utils/define-tool.util.js';
 
 const MAX_LISTED_PRODUCTS = 20;
@@ -85,7 +85,7 @@ export function createProductTools(store: StoreClient, logger: Logger) {
   ];
 }
 
-function summarize({ name, description, status, variants }: Product) {
+function summarize({ name, description, status, variants }: IProduct) {
   return {
     name,
     description,

@@ -10,7 +10,7 @@ import {
 import { formatPrice } from '../../domain/rules/product.rules.js';
 import type { Logger } from '../../logger.js';
 import type { StoreClient } from '../../store/services/store-client.service.js';
-import { type Order, ORDER_STATUSES, type OrderStatus } from '../../store/models/store.model.js';
+import { type IOrder, ORDER_STATUSES, type OrderStatus } from '../../store/models/store.model.js';
 import { defineReadTool, defineWriteTool } from '../utils/define-tool.util.js';
 
 const MAX_LISTED_ORDERS = 20;
@@ -80,14 +80,14 @@ export function createOrderTools(store: StoreClient, logger: Logger) {
   ];
 }
 
-async function requireOrder(store: StoreClient, input: string): Promise<Order> {
+async function requireOrder(store: StoreClient, input: string): Promise<IOrder> {
   const number = normalizeOrderNumber(input);
   const order = await store.findOrder(number);
   if (!order) throw new RuleViolation('ORDER_NOT_FOUND', `I could not find order ${number}.`);
   return order;
 }
 
-function statusWarnings(order: Order, next: OrderStatus): string[] {
+function statusWarnings(order: IOrder, next: OrderStatus): string[] {
   if (next === 'cancelled') {
     const stock = restocksOnCancel(order)
       ? 'Unshipped items go back into stock.'
@@ -100,12 +100,12 @@ function statusWarnings(order: Order, next: OrderStatus): string[] {
   return isShipping && order.paymentStatus !== 'paid' ? [`Payment is still ${humanize(order.paymentStatus)}.`] : [];
 }
 
-function dateOf(order: Order): string {
+function dateOf(order: IOrder): string {
   return order.createdAt.slice(0, 10);
 }
 
 /** Only what the model needs: full orders waste context and expose customer addresses. */
-function summarize(order: Order) {
+function summarize(order: IOrder) {
   return {
     orderNumber: order.orderNumber,
     status: order.status,

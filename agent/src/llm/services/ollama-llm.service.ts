@@ -1,6 +1,6 @@
 import { BaseLlm, type BaseLlmConnection, type LlmRequest, type LlmResponse } from '@google/adk';
 import { type Content, FinishReason, type Part, type Tool } from '@google/genai';
-import type { OllamaChunk } from '../models/ollama.model.js';
+import type { IOllamaChunk } from '../models/ollama.model.js';
 import { textOf, toOllamaMessages, toOllamaTool } from '../utils/ollama-protocol.util.js';
 
 /** Reported as `errorCode` on the response: ADK reduces thrown errors to their message. */
@@ -10,7 +10,7 @@ class LlmUnavailableError extends Error {
   override name = 'LlmUnavailableError';
 }
 
-export interface OllamaLlmOptions {
+export interface IOllamaLlmOptions {
   baseUrl: string;
   model: string;
   think: boolean;
@@ -21,7 +21,7 @@ export interface OllamaLlmOptions {
 export class OllamaLlm extends BaseLlm {
   private readonly baseUrl: string;
 
-  constructor(private readonly options: OllamaLlmOptions) {
+  constructor(private readonly options: IOllamaLlmOptions) {
     super({ model: options.model });
     this.baseUrl = options.baseUrl.replace(/\/$/, '');
   }
@@ -42,7 +42,7 @@ export class OllamaLlm extends BaseLlm {
   private async *generate(request: LlmRequest, stream: boolean, signal?: AbortSignal): AsyncGenerator<LlmResponse> {
     let text = '';
     const toolCalls: Part[] = [];
-    let last: OllamaChunk = {};
+    let last: IOllamaChunk = {};
 
     for await (const chunk of this.chat(request, signal)) {
       if (chunk.error) throw new LlmUnavailableError(`Ollama failed: ${chunk.error}`);
@@ -86,7 +86,7 @@ export class OllamaLlm extends BaseLlm {
     }
   }
 
-  private async *chat({ contents, config }: LlmRequest, signal?: AbortSignal): AsyncGenerator<OllamaChunk> {
+  private async *chat({ contents, config }: LlmRequest, signal?: AbortSignal): AsyncGenerator<IOllamaChunk> {
     const system = systemText(config?.systemInstruction);
     const tools = (config?.tools ?? []).flatMap((tool) => (tool as Tool).functionDeclarations ?? []);
 
@@ -121,17 +121,17 @@ export class OllamaLlm extends BaseLlm {
   }
 }
 
-async function* parseJsonLines(body: ReadableStream<Uint8Array>): AsyncGenerator<OllamaChunk> {
+async function* parseJsonLines(body: ReadableStream<Uint8Array>): AsyncGenerator<IOllamaChunk> {
   let buffer = '';
   for await (const text of body.pipeThrough(new TextDecoderStream() as ReadableWritablePair<string, Uint8Array>)) {
     buffer += text;
     const lines = buffer.split('\n');
     buffer = lines.pop() ?? '';
     for (const line of lines) {
-      if (line.trim()) yield JSON.parse(line) as OllamaChunk;
+      if (line.trim()) yield JSON.parse(line) as IOllamaChunk;
     }
   }
-  if (buffer.trim()) yield JSON.parse(buffer) as OllamaChunk;
+  if (buffer.trim()) yield JSON.parse(buffer) as IOllamaChunk;
 }
 
 /** ADK assembles the system instruction as a string, but the type allows structured content. */

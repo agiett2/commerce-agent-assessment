@@ -1,4 +1,4 @@
-import type { Order, OrderStatus, Page, Product, ProductVariant } from '../models/store.model.js';
+import type { IOrder, OrderStatus, IPage, IProduct, IProductVariant } from '../models/store.model.js';
 
 /** The store API understood the request and refused it. */
 export class StoreApiError extends Error {
@@ -20,13 +20,13 @@ export class StoreUnavailableError extends Error {
   }
 }
 
-interface ApiEnvelope<T> {
+interface IApiEnvelope<T> {
   success: boolean;
   data?: T;
   error?: { code: string; message: string; details?: { message?: string } };
 }
 
-export interface StoreClientOptions {
+export interface IStoreClientOptions {
   baseUrl: string;
   timeoutMs?: number;
   readAttempts?: number;
@@ -38,15 +38,15 @@ export class StoreClient {
   private readonly timeoutMs: number;
   private readonly readAttempts: number;
 
-  constructor({ baseUrl, timeoutMs = 5_000, readAttempts = 3 }: StoreClientOptions) {
+  constructor({ baseUrl, timeoutMs = 5_000, readAttempts = 3 }: IStoreClientOptions) {
     this.baseUrl = baseUrl.replace(/\/$/, '');
     this.timeoutMs = timeoutMs;
     this.readAttempts = readAttempts;
   }
 
-  async findOrder(orderNumber: string): Promise<Order | undefined> {
+  async findOrder(orderNumber: string): Promise<IOrder | undefined> {
     try {
-      return await this.get<Order>(`/api/orders/number/${encodeURIComponent(orderNumber)}`);
+      return await this.get<IOrder>(`/api/orders/number/${encodeURIComponent(orderNumber)}`);
     } catch (error) {
       if (error instanceof StoreApiError && error.status === 404) return undefined;
       throw error;
@@ -61,29 +61,29 @@ export class StoreClient {
     customerEmail?: string;
     oldestFirst?: boolean;
     limit: number;
-  }): Promise<Page<Order>> {
+  }): Promise<IPage<IOrder>> {
     return this.get('/api/orders', { ...filter, sortBy: 'createdAt', sortOrder: oldestFirst ? 'asc' : 'desc' });
   }
 
   /** Not for cancelling: only {@link cancelOrder} can return items to stock. */
-  updateOrderStatus(orderId: string, status: OrderStatus, reason?: string): Promise<Order> {
+  updateOrderStatus(orderId: string, status: OrderStatus, reason?: string): Promise<IOrder> {
     return this.write('POST', `/api/orders/${orderId}/status`, { status, reason });
   }
 
-  cancelOrder(orderId: string, { restockItems, reason }: { restockItems: boolean; reason?: string }): Promise<Order> {
+  cancelOrder(orderId: string, { restockItems, reason }: { restockItems: boolean; reason?: string }): Promise<IOrder> {
     return this.write('POST', `/api/orders/${orderId}/cancel`, { restockItems, reason });
   }
 
   /** Matches name, description and SKU. */
-  searchProducts(search: string, limit: number): Promise<Page<Product>> {
+  searchProducts(search: string, limit: number): Promise<IPage<IProduct>> {
     return this.get('/api/products', { search, limit, sortBy: 'name', sortOrder: 'asc' });
   }
 
-  updateProduct(productId: string, changes: { description: string }): Promise<Product> {
+  updateProduct(productId: string, changes: { description: string }): Promise<IProduct> {
     return this.write('PUT', `/api/products/${productId}`, changes);
   }
 
-  updateVariant(productId: string, variantId: string, changes: { price: number }): Promise<ProductVariant> {
+  updateVariant(productId: string, variantId: string, changes: { price: number }): Promise<IProductVariant> {
     return this.write('PUT', `/api/products/${productId}/variants/${variantId}`, changes);
   }
 
@@ -120,7 +120,7 @@ export class StoreClient {
 
   private async send<T>(method: string, path: string, body?: unknown): Promise<T> {
     let response: Response;
-    let envelope: ApiEnvelope<T>;
+    let envelope: IApiEnvelope<T>;
     try {
       response = await fetch(`${this.baseUrl}${path}`, {
         method,
@@ -132,7 +132,7 @@ export class StoreClient {
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
-      envelope = (await response.json()) as ApiEnvelope<T>;
+      envelope = (await response.json()) as IApiEnvelope<T>;
     } catch (error) {
       throw new StoreUnavailableError(error);
     }

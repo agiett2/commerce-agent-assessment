@@ -14,7 +14,7 @@ export const ORDER_STATUSES = [
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-export interface Order {
+export interface IOrder {
   id: string;
   orderNumber: string;
   status: OrderStatus;
@@ -24,13 +24,13 @@ export interface Order {
   grandTotal: number;
 }
 
-export interface ProductVariant {
+export interface IProductVariant {
   id: string;
   price: number;
   isDefault: boolean;
 }
 
-export interface Product {
+export interface IProduct {
   id: string;
   name: string;
   description: string;
@@ -39,11 +39,11 @@ export interface Product {
   vendor?: string;
   brand?: string;
   tags: string[];
-  variants: ProductVariant[];
+  variants: IProductVariant[];
 }
 
-export type ProductChanges = Partial<Omit<Product, 'id' | 'variants'>>;
+export type ProductChanges = Partial<Omit<IProduct, 'id' | 'variants'>>;
 
-export function defaultVariant(product: Product): ProductVariant | undefined {
+export function defaultVariant(product: IProduct): IProductVariant | undefined {
   return product.variants.find((variant) => variant.isDefault) ?? product.variants[0];
 }

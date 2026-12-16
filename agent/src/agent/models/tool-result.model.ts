@@ -5,10 +5,10 @@ export type ToolResult =
   | { status: 'ok'; data: unknown }
   | { status: 'awaiting_confirmation'; message: string }
   | { status: 'error'; message: string }
-  | DecidedResult;
+  | IDecidedResult;
 
 /** The outcome of a proposal after the administrator answered it. */
-export interface DecidedResult {
+export interface IDecidedResult {
   status: 'applied' | 'declined' | 'failed';
   message: string;
 }
@@ -16,7 +16,7 @@ export interface DecidedResult {
 const DECIDED = new Set(['applied', 'declined', 'failed']);
 const STATUSES = new Set(['ok', 'awaiting_confirmation', 'error', ...DECIDED]);
 
-export function isDecided(result: ToolResult): result is DecidedResult {
+export function isDecided(result: ToolResult): result is IDecidedResult {
   return DECIDED.has(result.status);
 }
 

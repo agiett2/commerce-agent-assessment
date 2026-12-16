@@ -6,7 +6,7 @@ import { StoreUnavailableError } from '../store/services/store-client.service.js
 import { buildOrder, FakeStore } from '../testing/fake-store.js';
 import { ScriptedLlm } from '../testing/scripted-llm.js';
 import { type ChatInput, ChatService } from './services/chat.service.js';
-import type { Proposal } from './models/contract.model.js';
+import type { IProposal } from './models/contract.model.js';
 import { isApproval } from './utils/typed-approval.util.js';
 import { toUiStream } from './utils/ui-stream.util.js';
 
@@ -27,7 +27,7 @@ describe('a conversation with the agent', () => {
 
   async function turn(input: ChatInput) {
     let text = '';
-    const proposals: Proposal[] = [];
+    const proposals: IProposal[] = [];
     let storeChanged = false;
     for await (const chunk of toUiStream(chat.runTurn(SESSION, input, new AbortController().signal))) {
       if (chunk.type === 'text-delta') text += chunk.delta;
@@ -38,7 +38,7 @@ describe('a conversation with the agent', () => {
   }
 
   const say = (text: string) => turn({ type: 'text', text });
-  const decide = (proposal: Proposal | undefined, approved: boolean) =>
+  const decide = (proposal: IProposal | undefined, approved: boolean) =>
     turn({ type: 'decision', decision: { proposalId: proposal!.id, approved } });
 
   const cancelCall = { name: 'update_order_status', args: { orderNumber: 'ORD-1001', status: 'cancelled' } };
@@ -124,7 +124,7 @@ describe('a conversation with the agent', () => {
     });
 
     it('rejects a decision about an unknown proposal', async () => {
-      await expect(decide({ id: 'made-up' } as Proposal, true)).rejects.toThrow('expired');
+      await expect(decide({ id: 'made-up' } as IProposal, true)).rejects.toThrow('expired');
     });
 
     it('admits uncertainty when an approved write gets no answer', async () => {

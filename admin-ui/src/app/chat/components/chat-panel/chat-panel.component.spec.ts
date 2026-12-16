@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import type { ChatMessage, Proposal } from '@agent/contract';
+import type { ChatMessage, IProposal } from '@agent/contract';
 import type { InferUIMessageChunk } from 'ai';
 import { StoreService } from '../../../store/services/store.service';
 import { ChatPanel } from './chat-panel.component';
 
-const PROPOSAL: Proposal = {
+const PROPOSAL: IProposal = {
   id: 'proposal-1',
   title: 'Cancel order ORD-1001',
   changes: [{ field: 'Status', from: 'pending', to: 'cancelled' }],

@@ -1,21 +1,21 @@
 import { type Event, getFunctionCalls, getFunctionResponses } from '@google/adk';
 import type { Content } from '@google/genai';
-import type { Decision, Proposal } from '../models/contract.model.js';
+import type { IDecision, IProposal } from '../models/contract.model.js';
 import { ChatError } from '../models/errors.model.js';
 
 /** The name ADK gives to the function call that asks the client for a confirmation. */
 const CONFIRMATION_CALL = 'adk_request_confirmation';
 
-export function proposalsIn(event: Event): Proposal[] {
+export function proposalsIn(event: Event): IProposal[] {
   return getFunctionCalls(event)
     .filter((call) => call.name === CONFIRMATION_CALL)
     .map((call) => {
-      const confirmation = call.args?.['toolConfirmation'] as { payload: Omit<Proposal, 'id'> };
+      const confirmation = call.args?.['toolConfirmation'] as { payload: Omit<IProposal, 'id'> };
       return { ...confirmation.payload, id: call.id ?? '' };
     });
 }
 
-export function toDecisionContent({ proposalId, approved }: Decision): Content {
+export function toDecisionContent({ proposalId, approved }: IDecision): Content {
   return {
     role: 'user',
     parts: [
@@ -25,7 +25,7 @@ export function toDecisionContent({ proposalId, approved }: Decision): Content {
 }
 
 /** The proposals that the administrator has neither confirmed nor declined. */
-export function openProposalsIn(events: Event[]): Proposal[] {
+export function openProposalsIn(events: Event[]): IProposal[] {
   const answered = new Set(events.flatMap(getFunctionResponses).map(({ id }) => id));
   return events.flatMap(proposalsIn).filter(({ id }) => !answered.has(id));
 }

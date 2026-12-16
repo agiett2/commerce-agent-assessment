@@ -10,7 +10,7 @@ import { LLM_UNAVAILABLE } from '../llm/services/ollama-llm.service.js';
 import type { Logger } from '../logger.js';
 import { parseChatRequest } from './models/chat-request.model.js';
 
-export interface AppDependencies {
+export interface IAppDependencies {
   chat: ChatService;
   /** Named checks that must all pass before this instance should receive traffic. */
   readiness: Record<string, () => Promise<boolean>>;
@@ -18,7 +18,7 @@ export interface AppDependencies {
   logger: Logger;
 }
 
-export function createApp({ chat, readiness, rateLimitPerMinute, logger }: AppDependencies): Express {
+export function createApp({ chat, readiness, rateLimitPerMinute, logger }: IAppDependencies): Express {
   const app = express();
   app.disable('x-powered-by');
   // Rate limits need the browser's address, which only a proxy on our own network may vouch for.
