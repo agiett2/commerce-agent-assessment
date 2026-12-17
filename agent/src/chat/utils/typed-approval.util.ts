@@ -1,6 +1,6 @@
 import type { Event } from '@google/adk';
 import type { Content } from '@google/genai';
-import { textOf } from '../../llm/utils/ollama-protocol.util.js';
+import { textOf } from '../../content.js';
 import { openProposalsIn } from './proposals.util.js';
 
 const APPROVAL =

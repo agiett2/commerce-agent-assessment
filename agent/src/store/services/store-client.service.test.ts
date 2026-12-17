@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { startStub } from '../../testing/http-stub.js';
-import { StoreApiError, StoreClient, StoreUnavailableError } from './store-client.service.js';
+import { StoreApiError, StoreUnavailableError } from '../../domain/models/errors.model.js';
+import { StoreClient } from './store-client.service.js';
 
 describe('StoreClient', () => {
   it('unwraps successful responses', async () => {

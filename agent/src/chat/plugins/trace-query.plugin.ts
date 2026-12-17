@@ -1,6 +1,6 @@
 import { BasePlugin, type InvocationContext } from '@google/adk';
 import { trace } from '@opentelemetry/api';
-import { textOf } from '../../llm/utils/ollama-protocol.util.js';
+import { textOf } from '../../content.js';
 
 /**
  * Records what the administrator typed on the trace of the turn. Only that: replies and tool results

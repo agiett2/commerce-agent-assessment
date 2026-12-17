@@ -4,10 +4,11 @@ import { InMemorySpanExporter, NodeTracerProvider, SimpleSpanProcessor } from '@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStoreAgent } from './agent/store.agent.js';
 import type { IProposal } from './agent/models/proposal.model.js';
-import { type ChatInput, ChatService } from './chat/services/chat.service.js';
+import type { ChatInput } from './chat/models/chat.model.js';
+import { ChatService } from './chat/services/chat.service.js';
 import { toUiStream } from './chat/utils/ui-stream.util.js';
 import { createLogger } from './logger.js';
-import { StoreUnavailableError } from './store/services/store-client.service.js';
+import { StoreUnavailableError } from './domain/models/errors.model.js';
 import { FakeStore } from './testing/fake-store.js';
 import { startStub } from './testing/http-stub.js';
 import { ScriptedLlm } from './testing/scripted-llm.js';

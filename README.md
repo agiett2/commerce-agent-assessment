@@ -46,8 +46,8 @@ The agent is a separate service that uses the store only through its public API.
 
 | Folder in `agent/src` | Responsibility |
 | --- | --- |
-| `domain/` | Business rules: status transitions, price limits, product lookup. No framework code |
-| `store/` | HTTP client for the store API |
+| `domain/` | Business rules: status transitions, price limits, product lookup, and the interfaces they need from a store. No framework code, and no imports from the other folders |
+| `store/` | HTTP client for the store API, which implements those interfaces |
 | `llm/` | Adapter that lets ADK use Ollama |
 | `agent/` | Instructions and tools |
 | `chat/` | Conversation turns, proposals, conversion of ADK events to the UI stream |

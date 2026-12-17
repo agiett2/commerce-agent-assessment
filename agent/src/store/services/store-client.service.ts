@@ -1,24 +1,6 @@
-import type { IOrder, OrderStatus, IPage, IProduct, IProductVariant } from '../models/store.model.js';
-
-/** The store API understood the request and refused it. */
-export class StoreApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'StoreApiError';
-  }
-}
-
-/** The store API could not be reached, timed out, or failed internally. */
-export class StoreUnavailableError extends Error {
-  constructor(cause: unknown) {
-    super('The store API is unavailable', { cause });
-    this.name = 'StoreUnavailableError';
-  }
-}
+import { StoreApiError, StoreUnavailableError } from '../../domain/models/errors.model.js';
+import type { IOrderFilter, IStore } from '../../domain/models/store-port.model.js';
+import type { IOrder, OrderStatus, IPage, IProduct, IProductVariant } from '../../domain/models/store.model.js';
 
 interface IApiEnvelope<T> {
   success: boolean;
@@ -33,7 +15,7 @@ export interface IStoreClientOptions {
 }
 
 /** Typed wrapper around the store's REST API. Knows HTTP, not business rules. */
-export class StoreClient {
+export class StoreClient implements IStore {
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
   private readonly readAttempts: number;
@@ -53,19 +35,10 @@ export class StoreClient {
     }
   }
 
-  listOrders({
-    oldestFirst = false,
-    ...filter
-  }: {
-    status?: OrderStatus;
-    customerEmail?: string;
-    oldestFirst?: boolean;
-    limit: number;
-  }): Promise<IPage<IOrder>> {
+  listOrders({ oldestFirst = false, ...filter }: IOrderFilter): Promise<IPage<IOrder>> {
     return this.get('/api/orders', { ...filter, sortBy: 'createdAt', sortOrder: oldestFirst ? 'asc' : 'desc' });
   }
 
-  /** Not for cancelling: only {@link cancelOrder} can return items to stock. */
   updateOrderStatus(orderId: string, status: OrderStatus, reason?: string): Promise<IOrder> {
     return this.write('POST', `/api/orders/${orderId}/status`, { status, reason });
   }
@@ -74,7 +47,6 @@ export class StoreClient {
     return this.write('POST', `/api/orders/${orderId}/cancel`, { restockItems, reason });
   }
 
-  /** Matches name, description and SKU. */
   searchProducts(search: string, limit: number): Promise<IPage<IProduct>> {
     return this.get('/api/products', { search, limit, sortBy: 'name', sortOrder: 'asc' });
   }

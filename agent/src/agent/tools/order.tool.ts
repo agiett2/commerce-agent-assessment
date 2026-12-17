@@ -9,14 +9,14 @@ import {
 } from '../../domain/rules/order.rules.js';
 import { formatPrice } from '../../domain/rules/product.rules.js';
 import type { Logger } from '../../logger.js';
-import type { StoreClient } from '../../store/services/store-client.service.js';
-import { type IOrder, ORDER_STATUSES, type OrderStatus } from '../../store/models/store.model.js';
+import type { IOrderStore } from '../../domain/models/store-port.model.js';
+import { type IOrder, ORDER_STATUSES, type OrderStatus } from '../../domain/models/store.model.js';
 import { defineReadTool, defineWriteTool } from '../utils/define-tool.util.js';
 
 const MAX_LISTED_ORDERS = 20;
 const orderNumber = z.string().describe('Order number, for example ORD-1043');
 
-export function createOrderTools(store: StoreClient, logger: Logger) {
+export function createOrderTools(store: IOrderStore, logger: Logger) {
   return [
     defineReadTool(
       {
@@ -84,7 +84,7 @@ export function createOrderTools(store: StoreClient, logger: Logger) {
   ];
 }
 
-async function requireOrder(store: StoreClient, input: string): Promise<IOrder> {
+async function requireOrder(store: IOrderStore, input: string): Promise<IOrder> {
   const number = normalizeOrderNumber(input);
   const order = await store.findOrder(number);
   if (!order) throw new RuleViolation('ORDER_NOT_FOUND', `I could not find order ${number}.`);

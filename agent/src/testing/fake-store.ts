@@ -1,32 +1,30 @@
-import { StoreClient } from '../store/services/store-client.service.js';
-import type { IOrder, OrderStatus, IPage, IProduct, IProductVariant } from '../store/models/store.model.js';
+import type { IStore } from '../domain/models/store-port.model.js';
+import type { IOrder, OrderStatus, IPage, IProduct, IProductVariant } from '../domain/models/store.model.js';
 
 /** In-memory store that is as permissive as the real API: it accepts any status and any price. */
-export class FakeStore extends StoreClient {
+export class FakeStore implements IStore {
   readonly writes: string[] = [];
   failNextWriteWith?: Error;
 
   constructor(
     readonly orders: IOrder[] = [buildOrder()],
     readonly products: IProduct[] = [buildProduct()],
-  ) {
-    super({ baseUrl: 'http://fake-store.invalid' });
-  }
+  ) {}
 
-  override async findOrder(orderNumber: string): Promise<IOrder | undefined> {
+  async findOrder(orderNumber: string): Promise<IOrder | undefined> {
     return structuredClone(this.orders.find((order) => order.orderNumber === orderNumber));
   }
 
-  override async listOrders(filter: { status?: OrderStatus }): Promise<IPage<IOrder>> {
+  async listOrders(filter: { status?: OrderStatus }): Promise<IPage<IOrder>> {
     return page(this.orders.filter((order) => !filter.status || order.status === filter.status));
   }
 
-  override async updateOrderStatus(orderId: string, status: OrderStatus, reason?: string): Promise<IOrder> {
+  async updateOrderStatus(orderId: string, status: OrderStatus, reason?: string): Promise<IOrder> {
     this.recordWrite(`status ${orderId} ${status}${reason ? `: ${reason}` : ''}`);
     return Object.assign(this.orders.find(({ id }) => id === orderId)!, { status });
   }
 
-  override async cancelOrder(
+  async cancelOrder(
     orderId: string,
     { restockItems, reason }: { restockItems: boolean; reason?: string },
   ): Promise<IOrder> {
@@ -34,7 +32,7 @@ export class FakeStore extends StoreClient {
     return Object.assign(this.orders.find(({ id }) => id === orderId)!, { status: 'cancelled' });
   }
 
-  override async searchProducts(search: string): Promise<IPage<IProduct>> {
+  async searchProducts(search: string): Promise<IPage<IProduct>> {
     const term = search.toLowerCase();
     return page(
       this.products.filter(
@@ -44,12 +42,12 @@ export class FakeStore extends StoreClient {
     );
   }
 
-  override async updateProduct(productId: string, changes: { description: string }): Promise<IProduct> {
+  async updateProduct(productId: string, changes: { description: string }): Promise<IProduct> {
     this.recordWrite(`description ${productId}`);
     return Object.assign(this.products.find(({ id }) => id === productId)!, changes);
   }
 
-  override async updateVariant(_: string, variantId: string, changes: { price: number }): Promise<IProductVariant> {
+  async updateVariant(_: string, variantId: string, changes: { price: number }): Promise<IProductVariant> {
     this.recordWrite(`price ${variantId} ${changes.price}`);
     const variants = this.products.flatMap((product) => product.variants);
     return Object.assign(variants.find(({ id }) => id === variantId)!, changes);

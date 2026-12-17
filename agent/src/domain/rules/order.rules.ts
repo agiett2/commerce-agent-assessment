@@ -1,4 +1,4 @@
-import type { IOrder, OrderStatus } from '../../store/models/store.model.js';
+import type { IOrder, OrderStatus } from '../models/store.model.js';
 import { RuleViolation } from '../models/errors.model.js';
 
 /**

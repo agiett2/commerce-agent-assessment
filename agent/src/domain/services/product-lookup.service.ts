@@ -1,12 +1,12 @@
-import type { StoreClient } from '../../store/services/store-client.service.js';
-import type { IProduct, IProductVariant } from '../../store/models/store.model.js';
 import { RuleViolation } from '../models/errors.model.js';
+import type { IProductSearch } from '../models/store-port.model.js';
+import type { IProduct, IProductVariant } from '../models/store.model.js';
 
 const MAX_CANDIDATES = 10;
 
 /** Prices live on variants, and only a SKU identifies a variant unambiguously. */
 export async function findVariantBySku(
-  store: StoreClient,
+  store: IProductSearch,
   sku: string,
 ): Promise<{ product: IProduct; variant: IProductVariant }> {
   const { data: products } = await store.searchProducts(sku.trim(), MAX_CANDIDATES);
@@ -18,7 +18,7 @@ export async function findVariantBySku(
 }
 
 /** Resolves a SKU or product name, refusing to guess when several products match. */
-export async function findProduct(store: StoreClient, skuOrName: string): Promise<IProduct> {
+export async function findProduct(store: IProductSearch, skuOrName: string): Promise<IProduct> {
   const { data: products } = await store.searchProducts(skuOrName.trim(), MAX_CANDIDATES);
 
   const exact = products.filter(
