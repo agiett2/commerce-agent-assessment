@@ -17,12 +17,35 @@
   gap: 1rem;
 }
 
+.card > div {
+  flex: 1;
+}
+
 .name {
   font-weight: 600;
   color: #2c3e50;
 }
 
 .details {
+  display: grid;
+  /* Two label and value pairs per row. */
+  grid-template-columns: max-content 1fr max-content 1fr;
+  gap: 0 0.75rem;
+  margin-top: 0.25rem;
   font-size: 0.9rem;
   color: #666;
+}
+
+.details dt {
+  font-weight: 600;
+}
+
+.details dd {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .details {
+    grid-template-columns: max-content 1fr;
+  }
 }

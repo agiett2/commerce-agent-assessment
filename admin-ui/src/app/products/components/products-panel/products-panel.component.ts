@@ -28,10 +28,16 @@ const SEARCH_DELAY_MS = 250;
           <article class="card">
             <div>
               <div class="name">{{ product.name }}</div>
-              <div class="details">
-                Status: {{ product.status }} | Price: {{ defaultVariant(product)?.price ?? 0 | currency }} | Variants:
-                {{ product.variants.length }}
-              </div>
+              <dl class="details">
+                <dt>SKU:</dt>
+                <dd>{{ defaultVariant(product)?.sku ?? 'none' }}</dd>
+                <dt>Status:</dt>
+                <dd>{{ product.status }}</dd>
+                <dt>Price:</dt>
+                <dd>{{ defaultVariant(product)?.price ?? 0 | currency }}</dd>
+                <dt>Variants:</dt>
+                <dd>{{ product.variants.length }}</dd>
+              </dl>
             </div>
             <button type="button" class="btn" [attr.aria-label]="'Edit ' + product.name" (click)="editing.set(product)">
               Edit

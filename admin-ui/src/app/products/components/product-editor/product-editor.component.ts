@@ -1,9 +1,11 @@
 import { afterNextRender, Component, type ElementRef, inject, input, type OnInit, output, signal, viewChild } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { defaultVariant, type IProduct } from '../../../store/models/store.model';
 import { describeError, StoreService } from '../../../store/services/store.service';
 
 const text = () => new FormControl('', { nonNullable: true });
+const price = (value: number) =>
+  new FormControl(value, { nonNullable: true, validators: [Validators.required, Validators.min(0)] });
 
 @Component({
   selector: 'app-product-editor',
@@ -24,10 +26,39 @@ const text = () => new FormControl('', { nonNullable: true });
             <option value="discontinued">Discontinued</option>
           </select>
         </label>
-        <label>
-          Price (Default Variant)
-          <input class="field" type="number" step="0.01" min="0" formControlName="price" />
-        </label>
+        <table formArrayName="prices">
+          <caption>Variants</caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">SKU</th>
+              <th scope="col">Price ($)</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (variant of product().variants; track variant.id) {
+              <tr>
+                <td>
+                  {{ variant.name }}
+                  @if (variant === defaultVariant(product())) {
+                    <span class="default">Default</span>
+                  }
+                </td>
+                <td class="sku">{{ variant.sku }}</td>
+                <td>
+                  <input
+                    class="field"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    [attr.aria-label]="'Price of ' + variant.sku"
+                    [formControlName]="$index"
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
         <label>Vendor <input class="field" formControlName="vendor" /></label>
         <label>Brand <input class="field" formControlName="brand" /></label>
         <label>Tags (comma-separated) <input class="field" formControlName="tags" /></label>
@@ -50,6 +81,7 @@ export class ProductEditor implements OnInit {
   private readonly _store = inject(StoreService);
   private readonly _dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
+  protected readonly defaultVariant = defaultVariant;
   protected readonly saving = signal(false);
   protected readonly error = signal('');
   protected readonly form = new FormGroup({
@@ -57,7 +89,8 @@ export class ProductEditor implements OnInit {
     description: text(),
     shortDescription: text(),
     status: text(),
-    price: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    /** One price per variant, in the order of `product().variants`. */
+    prices: new FormArray<FormControl<number>>([]),
     vendor: text(),
     brand: text(),
     tags: text(),
@@ -69,14 +102,15 @@ export class ProductEditor implements OnInit {
 
   ngOnInit(): void {
     const product = this.product();
-    this.form.reset({ ...product, price: defaultVariant(product)?.price ?? 0, tags: product.tags.join(', ') });
+    for (const variant of product.variants) this.form.controls.prices.push(price(variant.price));
+    const { name, description, shortDescription, status, vendor, brand, tags } = product;
+    this.form.patchValue({ name, description, shortDescription, status, vendor, brand, tags: tags.join(', ') });
   }
 
   protected async save(): Promise<void> {
     if (this.form.invalid) return;
-    const { price, tags, ...changes } = this.form.getRawValue();
+    const { prices, tags, ...changes } = this.form.getRawValue();
     const product = this.product();
-    const variant = defaultVariant(product);
 
     this.saving.set(true);
     this.error.set('');
@@ -88,8 +122,9 @@ export class ProductEditor implements OnInit {
           .map((tag) => tag.trim())
           .filter(Boolean),
       });
-      if (variant && variant.price !== price) {
-        await this._store.updatePrice(product.id, variant.id, price);
+      // One at a time: each request rewrites the whole product, so parallel ones could undo each other.
+      for (const [index, variant] of product.variants.entries()) {
+        if (prices[index] !== variant.price) await this._store.updatePrice(product.id, variant.id, prices[index]);
       }
       this._dialog().nativeElement.close();
     } catch (error) {

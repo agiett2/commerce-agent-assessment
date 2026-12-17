@@ -30,3 +30,51 @@ textarea {
   justify-content: flex-end;
   margin-top: 1.5rem;
 }
+
+table {
+  width: 100%;
+  margin-bottom: 1rem;
+  border-collapse: collapse;
+}
+
+caption {
+  text-align: left;
+  font-weight: 500;
+  color: #2c3e50;
+}
+
+th,
+td {
+  padding: 0.5rem 0.5rem 0.5rem 0;
+  border-bottom: 1px solid #dee2e6;
+  text-align: left;
+}
+
+th {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #666;
+}
+
+th:last-child,
+td:last-child {
+  width: 8rem;
+  padding-right: 0;
+}
+
+td .field {
+  padding: 0.5rem;
+}
+
+.sku {
+  overflow-wrap: anywhere;
+}
+
+.default {
+  margin-left: 0.25rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  color: #2c3e50;
+  background: #dee2e6;
+}

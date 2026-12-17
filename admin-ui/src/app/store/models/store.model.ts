@@ -26,6 +26,8 @@ export interface IOrder {
 
 export interface IProductVariant {
   id: string;
+  sku: string;
+  name: string;
   price: number;
   isDefault: boolean;
 }
