@@ -52,7 +52,7 @@ export function createOrderTools(store: IOrderStore, logger: Logger) {
       {
         name: 'update_order_status',
         description:
-          'Propose changing the status of one order, including cancelling it (status "cancelled"). Checks that the order exists and the change is allowed, then asks the administrator to confirm.',
+          'Propose changing the status of one order, including cancelling it (status "cancelled"). Checks that the order exists and the change is allowed, then asks the administrator to confirm. For several orders, call it once for each order, in the same step.',
         parameters: z.object({
           orderNumber,
           status: z.enum(ORDER_STATUSES).describe('The new status'),

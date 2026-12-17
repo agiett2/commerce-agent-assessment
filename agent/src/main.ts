@@ -4,8 +4,9 @@ import { ChatService } from './chat/services/chat.service.js';
 import { startSessionCleaner } from './chat/services/session-cleaner.service.js';
 import { type Config, loadConfig } from './config.js';
 import { createApp } from './http/app.js';
-import { OllamaLlm } from './llm/services/ollama-llm.service.js';
 import { createLogger } from './logger.js';
+import { createModel } from './routing/services/model-factory.service.js';
+import { RoutingLlm } from './routing/services/routing-llm.service.js';
 import { StoreClient } from './store/services/store-client.service.js';
 import { startTracing } from './tracing.js';
 import { IAgentConfigs } from './agent/models/agent.model.js';
@@ -21,12 +22,10 @@ async function main(): Promise<void> {
     : async () => {};
 
   const store = new StoreClient({ baseUrl: config.STORE_API_URL });
-  const llm = new OllamaLlm({
-    baseUrl: config.OLLAMA_URL,
-    model: config.OLLAMA_MODEL,
-    think: config.OLLAMA_THINK,
-    contextTokens: config.OLLAMA_CONTEXT_TOKENS,
-  });
+  const llm = createModel(config, logger);
+  // Logs at startup whether complex changes can go to the stronger model.
+  if (llm instanceof RoutingLlm) void llm.isStrongAvailable();
+  void llm.problem().then((problem) => problem && logger.error({ problem }, 'model not usable'));
   const sessions = await createSessionService(config);
   startSessionCleaner(sessions, config.SESSION_TTL_MINUTES * 60_000, logger);
 
@@ -54,7 +53,10 @@ async function main(): Promise<void> {
   });
 
   const server = app.listen(config.PORT, () => {
-    logger.info({ port: config.PORT, model: config.OLLAMA_MODEL }, 'agent service listening');
+    logger.info(
+      { port: config.PORT, model: config.OLLAMA_MODEL, complexModel: config.OLLAMA_COMPLEX_MODEL ?? 'none' },
+      'agent service listening',
+    );
   });
 
   // Let running turns finish so that approved changes are recorded.

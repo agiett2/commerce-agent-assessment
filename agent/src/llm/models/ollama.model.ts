@@ -20,3 +20,8 @@ export interface IOllamaChunk {
   eval_count?: number;
   error?: string;
 }
+
+/** The part of /api/show that says how much context a model supports. */
+export interface IOllamaModelInfo {
+  model_info?: Record<string, unknown>;
+}

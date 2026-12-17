@@ -3,8 +3,19 @@ import { type Content, FinishReason, type Part, type Tool } from '@google/genai'
 import { trace } from '@opentelemetry/api';
 import { textOf } from '../../content.js';
 import { LLM_UNAVAILABLE } from '../models/errors.model.js';
-import type { IOllamaChunk } from '../models/ollama.model.js';
+import type { IOllamaChunk, IOllamaModelInfo } from '../models/ollama.model.js';
 import { toOllamaMessages, toOllamaTool } from '../utils/ollama-protocol.util.js';
+
+/**
+ * Fewer tokens than this per character sent means Ollama dropped part of the prompt. It does so silently
+ * when a prompt exceeds the context: it keeps the instructions and the last message, and the model
+ * answers without the rest. Real prompts have about one token per three characters, so this leaves a
+ * wide margin against false alarms.
+ */
+const MIN_TOKENS_PER_CHARACTER = 1 / 8;
+
+/** Set on a response whose prompt was cut short. */
+export const PROMPT_TRUNCATED = 'promptTruncated';
 
 class LlmUnavailableError extends Error {
   override name = 'LlmUnavailableError';
@@ -45,8 +56,9 @@ export class OllamaLlm extends BaseLlm {
     let text = '';
     const toolCalls: Part[] = [];
     let last: IOllamaChunk = {};
+    const { body, sentCharacters } = this.requestBody(request);
 
-    for await (const chunk of this.chat(request, signal)) {
+    for await (const chunk of this.chat(body, signal)) {
       if (chunk.error) throw new LlmUnavailableError(`Ollama failed: ${chunk.error}`);
       const delta = chunk.message?.content ?? '';
       text += delta;
@@ -61,6 +73,9 @@ export class OllamaLlm extends BaseLlm {
 
     if (!last.done) throw new LlmUnavailableError('Ollama closed the stream before finishing');
 
+    const isTruncated = (last.prompt_eval_count ?? Infinity) < sentCharacters * MIN_TOKENS_PER_CHARACTER;
+    trace.getActiveSpan()?.setAttribute('store.prompt.truncated', isTruncated);
+
     // ADK stores this complete response in the session; the partial ones are display only.
     // It also drops responses without parts, which would hide that the model ran out of tokens.
     yield {
@@ -70,6 +85,7 @@ export class OllamaLlm extends BaseLlm {
         promptTokenCount: last.prompt_eval_count,
         candidatesTokenCount: last.eval_count,
       },
+      ...(isTruncated && { customMetadata: { [PROMPT_TRUNCATED]: true } }),
     };
   }
 
@@ -77,38 +93,60 @@ export class OllamaLlm extends BaseLlm {
     return Promise.reject(new Error('Live connections are not supported by Ollama'));
   }
 
-  /** True when the server is up and has the configured model. */
+  /** True when the server is up, has the configured model, and the model supports the configured context. */
   async isReady(): Promise<boolean> {
+    return (await this.problem()) === undefined;
+  }
+
+  /** Why the model cannot be used, or undefined when it can. */
+  async problem(): Promise<string | undefined> {
     try {
-      const response = await fetch(`${this.baseUrl}/api/tags`, { signal: AbortSignal.timeout(3_000) });
-      const { models } = (await response.json()) as { models: { name: string }[] };
-      return models.some(({ name }) => name === this.model || name === `${this.model}:latest`);
+      const response = await fetch(`${this.baseUrl}/api/show`, {
+        method: 'POST',
+        body: JSON.stringify({ model: this.model }),
+        signal: AbortSignal.timeout(3_000),
+      });
+      if (response.status === 404) return `Ollama does not have ${this.model}`;
+      if (!response.ok) return `Ollama returned ${response.status}`;
+      const { model_info: info = {} } = (await response.json()) as IOllamaModelInfo;
+      const supported = Object.entries(info).find(([key]) => key.endsWith('.context_length'))?.[1];
+      // Ollama would quietly use less, and the history would be shortened too little.
+      if (typeof supported === 'number' && this.options.contextTokens > supported) {
+        return `${this.model} supports at most ${supported} context tokens, not ${this.options.contextTokens}`;
+      }
+      return undefined;
     } catch {
-      return false;
+      return `Cannot reach Ollama at ${this.baseUrl}`;
     }
   }
 
-  private async *chat({ contents, config }: LlmRequest, signal?: AbortSignal): AsyncGenerator<IOllamaChunk> {
+  private requestBody({ contents, config }: LlmRequest) {
     const system = systemText(config?.systemInstruction);
     const tools = (config?.tools ?? []).flatMap((tool) => (tool as Tool).functionDeclarations ?? []);
+    const messages = [...(system ? [{ role: 'system', content: system }] : []), ...toOllamaMessages(contents)];
+    const ollamaTools = tools.map(toOllamaTool);
+    const body = {
+      model: this.model,
+      messages,
+      tools: ollamaTools,
+      stream: true,
+      think: this.options.think,
+      options: {
+        temperature: config?.temperature,
+        num_ctx: this.options.contextTokens,
+        num_predict: config?.maxOutputTokens,
+      },
+    };
+    return { body, sentCharacters: JSON.stringify([messages, ollamaTools]).length };
+  }
 
+  private async *chat(body: object, signal?: AbortSignal): AsyncGenerator<IOllamaChunk> {
     let response: Response;
     try {
       response = await fetch(`${this.baseUrl}/api/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model: this.model,
-          messages: [...(system ? [{ role: 'system', content: system }] : []), ...toOllamaMessages(contents)],
-          tools: tools.map(toOllamaTool),
-          stream: true,
-          think: this.options.think,
-          options: {
-            temperature: config?.temperature,
-            num_ctx: this.options.contextTokens,
-            num_predict: config?.maxOutputTokens,
-          },
-        }),
+        body: JSON.stringify(body),
         signal,
       });
     } catch (error) {

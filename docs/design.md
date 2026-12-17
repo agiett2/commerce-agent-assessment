@@ -18,6 +18,7 @@ The model does one job: turn a sentence into a tool call. Code does everything t
 
 - **Permission to write.** A write tool can only return a plan. Applying it takes a click, which is tied to the proposed change and cannot be replayed.
 - **Rules and arithmetic.** Allowed status changes, price limits and "10% off" are calculated in code.
+- **Which model answers.** Code classifies each request and can send complex changes to the largest allowed model. This is off by default: on the evals, `qwen3:30b` asked more questions, passed fewer requests and was three times slower than `qwen3:8b` alone.
 - **What was actually said.** A price the administrator stated, and the variant they chose, are checked against the conversation before a card is shown. If no variant was chosen, the assistant has to ask.
 - **Fresh data.** On confirmation the plan is made again. If anything on the card would differ, including a warning, nothing is written.
 - **The report.** After a write, the reply comes from the tool, so the model cannot claim something that did not happen.
@@ -32,6 +33,7 @@ Evals run the real model against the real store API, and any wrong card fails th
 | Accept a typed "yes" as approval | Unclear when several cards are open, or when the "yes" answers another question | Voice or messaging channels, with one open change at a time |
 | Generate tools from the whole API | Dozens of similar tools make a small model choose worse, and expose actions nobody reviewed | A larger model, with tools selected per request |
 | Separate tools for setting and adjusting a price | Built and measured: "set to -5" became "$5 off", and the wording that fixed it broke other requests. One tool plus a check in code fixed both | No reason to |
+| A model that classifies requests | One more model call per message, and it can be wrong in ways no test predicts | Rules miss too many real requests, as measured by the evals |
 | Several cooperating agents | Six tools fit in one prompt. More agents add model calls, delay and places to fail | Domains with separate owners, such as catalog and marketing |
 | RAG | Orders and prices must be current, so they come from the API. An index would add stale copies | Policy questions, or search in very large catalogs |
 | MCP server for the tools | One consumer, in the same repository | As soon as a second agent or product needs the tools |

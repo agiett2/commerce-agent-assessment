@@ -1,5 +1,6 @@
    import { BasePlugin, type CallbackContext, createEvent, type LlmRequest, type LlmResponse } from '@google/adk';
 import { FinishReason } from '@google/genai';
+import { PROMPT_TRUNCATED } from '../../llm/services/ollama-llm.service.js';
 import type { Logger } from '../../logger.js';
 
 const STEP_LIMIT_REACHED =
@@ -41,6 +42,13 @@ export class GuardrailsPlugin extends BasePlugin {
   }): Promise<LlmResponse | undefined> {
     if (llmResponse.finishReason === FinishReason.MAX_TOKENS) {
       this.logger.warn({ sessionId: callbackContext.sessionId, usage: llmResponse.usageMetadata }, 'output token limit reached');
+    }
+    if (llmResponse.customMetadata?.[PROMPT_TRUNCATED]) {
+      // HistoryPlugin should prevent this. If it happens, its estimate of tokens per character is too low.
+      this.logger.error(
+        { sessionId: callbackContext.sessionId, usage: llmResponse.usageMetadata },
+        'prompt exceeded the context and was truncated by Ollama',
+      );
     }
     return undefined;
   }

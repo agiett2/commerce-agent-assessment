@@ -11,8 +11,9 @@ import { createStoreAgent } from '../agent/store.agent.js';
 import { ChatService } from '../chat/services/chat.service.js';
 import { toUiStream } from '../chat/utils/ui-stream.util.js';
 import { loadConfig } from '../config.js';
-import { OllamaLlm } from '../llm/services/ollama-llm.service.js';
 import { createLogger } from '../logger.js';
+import { createModel } from '../routing/services/model-factory.service.js';
+import { RoutingLlm } from '../routing/services/routing-llm.service.js';
 import type { StoreClient } from '../store/services/store-client.service.js';
 import { startEvalStore } from './eval-store.js';
 import { grade, type Grade, type IOutcome, type IScenario } from './grade.js';
@@ -31,13 +32,12 @@ if (scenarios.length === 0) throw new Error(`No scenario matches "${options.only
 
 const config = loadConfig();
 setLogLevel(LogLevel.ERROR);
-const llm = new OllamaLlm({
-  baseUrl: config.OLLAMA_URL,
-  model: config.OLLAMA_MODEL,
-  think: config.OLLAMA_THINK,
-  contextTokens: config.OLLAMA_CONTEXT_TOKENS,
-});
-if (!(await llm.isReady())) throw new Error(`Ollama is not running or does not have ${config.OLLAMA_MODEL}`);
+const llm = createModel(config, createLogger('silent'));
+const problem = await llm.problem();
+if (problem) throw new Error(problem);
+const isRouting = llm instanceof RoutingLlm && (await llm.isStrongAvailable());
+/** Turns per model, to show how much the stronger model is used. */
+const routed = new Map<string, number>();
 
 const { store, stop } = await startEvalStore();
 try {
@@ -62,7 +62,8 @@ async function evaluate(store: StoreClient): Promise<boolean> {
     logger,
   );
 
-  console.log(`${config.OLLAMA_MODEL}, thinking ${config.OLLAMA_THINK ? 'on' : 'off'}, ${runs} run(s) per scenario\n`);
+  const models = isRouting ? `${config.OLLAMA_MODEL}, complex changes on ${config.OLLAMA_COMPLEX_MODEL} (thinking ${config.OLLAMA_COMPLEX_THINK ? 'on' : 'off'})` : config.OLLAMA_MODEL;
+  console.log(`${models}, thinking ${config.OLLAMA_THINK ? 'on' : 'off'}, ${runs} run(s) per scenario\n`);
   const count: Record<Grade, number> = { pass: 0, wrong_card: 0, incomplete: 0 };
   const durations: number[] = [];
 
@@ -84,6 +85,7 @@ Passed       ${count.pass}/${total} (${((count.pass / total) * 100).toFixed(1)}%
 Wrong cards  ${count.wrong_card}
 Incomplete   ${count.incomplete}
 Store data   ${isUnchanged ? 'unchanged' : 'CHANGED WITHOUT APPROVAL'}
+Models       ${[...routed].map(([model, turns]) => `${model} ${turns} turns`).join(', ')}
 Turn time    median ${percentile(durations, 0.5)}, 95th percentile ${percentile(durations, 0.95)}`);
 
   return isUnchanged && count.wrong_card === 0 && count.pass / total >= MIN_PASS_RATE;
@@ -106,6 +108,9 @@ async function converse(chat: ChatService, { turns }: IScenario, durations: numb
       outcome.error = String(error);
     }
     durations.push(Date.now() - startedAt);
+    const model = llm instanceof RoutingLlm ? (llm.lastRoute?.model ?? config.OLLAMA_MODEL) : config.OLLAMA_MODEL;
+    if (llm instanceof RoutingLlm) llm.lastRoute = undefined;
+    routed.set(model, (routed.get(model) ?? 0) + 1);
   }
   return outcomes;
 }

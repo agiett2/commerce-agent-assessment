@@ -1,9 +1,10 @@
+import type { ServerResponse } from 'node:http';
 import type { LlmRequest, LlmResponse } from '@google/adk';
 import { Type } from '@google/genai';
 import { describe, expect, it } from 'vitest';
 import { startStub } from '../../testing/http-stub.js';
 import { LLM_UNAVAILABLE } from '../models/errors.model.js';
-import { OllamaLlm } from './ollama-llm.service.js';
+import { OllamaLlm, PROMPT_TRUNCATED } from './ollama-llm.service.js';
 
 const request: LlmRequest = {
   contents: [
@@ -111,10 +112,24 @@ describe('OllamaLlm', () => {
     expect((await collect(createLlm(url), false)).at(-1)?.errorCode).toBe(LLM_UNAVAILABLE);
   });
 
-  it('is ready only when the configured model is installed', async () => {
-    const { url } = await startStub((res) => res.end('{"models":[{"name":"qwen3:4b"}]}'));
-    expect(await createLlm(url).isReady()).toBe(false);
-    const { url: other } = await startStub((res) => res.end('{"models":[{"name":"qwen3:8b"}]}'));
-    expect(await createLlm(other).isReady()).toBe(true);
+  it('is ready only when the model is installed and supports the configured context', async () => {
+    const show = (contextLength: number) => (res: ServerResponse) =>
+      res.end(JSON.stringify({ model_info: { 'qwen3.context_length': contextLength } }));
+    const { url: missing } = await startStub((res) => res.writeHead(404).end('{"error":"model not found"}'));
+    expect(await createLlm(missing).problem()).toBe('Ollama does not have qwen3:8b');
+    const { url: small } = await startStub(show(4096));
+    expect(await createLlm(small).problem()).toBe('qwen3:8b supports at most 4096 context tokens, not 8192');
+    expect(await createLlm(small).isReady()).toBe(false);
+    const { url, requests } = await startStub(show(40960));
+    expect(await createLlm(url).isReady()).toBe(true);
+    expect(requests[0]).toMatchObject({ url: '/api/show', body: { model: 'qwen3:8b' } });
+  });
+
+  it('marks a response whose prompt Ollama cut short', async () => {
+    const reply = (promptTokens: number) => `{"message":{"content":"Hi"},"done":true,"prompt_eval_count":${promptTokens}}\n`;
+    const { url: full } = await startStub((res) => res.end(reply(200)));
+    expect((await collect(createLlm(full), false))[0]?.customMetadata).toBeUndefined();
+    const { url: cut } = await startStub((res) => res.end(reply(20)));
+    expect((await collect(createLlm(cut), false))[0]?.customMetadata).toEqual({ [PROMPT_TRUNCATED]: true });
   });
 });

@@ -6,10 +6,19 @@ const ConfigSchema = z.object({
   STORE_API_URL: z.url().default('http://localhost:3000'),
   OLLAMA_URL: z.url().default('http://localhost:11434'),
   OLLAMA_MODEL: z.string().startsWith('qwen3').default('qwen3:8b'),
+  /**
+   * For complex changes. Unset, or the same as OLLAMA_MODEL, means no routing: off by default, because
+   * qwen3:30b scored lower on the evals than qwen3:8b alone. Unavailable means OLLAMA_MODEL is used.
+   */
+  OLLAMA_COMPLEX_MODEL: z.string().startsWith('qwen3').optional(),
+  /** For OLLAMA_COMPLEX_MODEL. qwen3:30b always reasons first; without thinking on, its reasoning ends up in the reply. */
+  OLLAMA_COMPLEX_THINK: z.stringbool().default(true),
   OLLAMA_THINK: z.stringbool().default(false),
-  OLLAMA_CONTEXT_TOKENS: z.coerce.number().int().min(4096).default(8192),
+  /** Room for instructions, tools, history and the reply. Must not exceed what the models support. */
+  OLLAMA_CONTEXT_TOKENS: z.coerce.number().int().min(8192).default(16_384),
   AGENT_MAX_STEPS: z.coerce.number().int().min(2).default(8),
-  AGENT_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(256).default(2048),
+  /** Includes hidden reasoning, which qwen3:30b always does before it answers. */
+  AGENT_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(256).default(4096),
   /** An OpenTelemetry collector. Unset means no tracing. */
   OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
   SESSION_DB_URL: z.string().optional(),

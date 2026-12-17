@@ -49,6 +49,7 @@ The agent is a separate service that uses the store only through its public API.
 | `domain/` | Business rules: status transitions, price limits, product lookup, and the interfaces they need from a store. No framework code, and no imports from the other folders |
 | `store/` | HTTP client for the store API, which implements those interfaces |
 | `llm/` | Adapter that lets ADK use Ollama |
+| `routing/` | Classifies each request and can send complex changes to a stronger model (off by default) |
 | `agent/` | Instructions and tools |
 | `chat/` | Conversation turns, proposals, conversion of ADK events to the UI stream |
 | `http/` | Routes, request validation, error responses |
@@ -70,8 +71,11 @@ In `agent/src` and `admin-ui/src/app`, each feature groups its files by type, an
 - **Writes are never retried.** If the store does not answer, the assistant says it cannot tell whether the change was saved.
 - **Price arithmetic is done in code.** For "10% off", the model passes on the number and the direction, and the tool works out the price. Any negative number is refused with a hint instead of being read as a discount. If the administrator stated the new price ("make it $20"), that price is used, even when the model turned it into a discount.
 - **Prices need a SKU**, because prices belong to variants. For a product with several, the tool refuses a variant that nobody chose in the conversation, so the assistant has to ask which one.
+- **Routing to a stronger model is built, but off by default.** Rules in code label each request as a lookup, a change or something else, and a change as simple or complex. A change is simple only when it names its records by ID and states its result plainly, as in "Cancel ORD-1001". When `OLLAMA_COMPLEX_MODEL` is set, complex changes, such as "cancel the oldest pending order", "make it $20" or "the white one", go to that model, and everything else stays on `OLLAMA_MODEL`. It is off because `qwen3:30b` scored lower on the evals than `qwen3:8b` alone, and was three times slower (see [Evals](#evals)). Rules are instant, free and testable, but miss phrasings nobody thought of. Without the stronger model, or when it fails, the regular one answers.
+
+  To try it: `ollama pull qwen3:30b` (about 18 GB), then `OLLAMA_COMPLEX_MODEL=qwen3:30b npm run dev`. Both models together need about 24 GB of memory; with less, Ollama swaps them and turns get slower. Ollama does not have to run on the same machine: set `OLLAMA_URL`.
 - **Each chat is a session of its own.** "New chat" starts a new session ID, so nothing from earlier chats reaches the model, and their cards cannot be approved from the new one.
-- **History is shortened by code.** Ollama silently drops the start of a prompt that is too long. Long lists from older turns are therefore replaced by a note to look them up again, which also keeps old data out of new answers. Whole turns are dropped only when there is still no room.
+- **History is shortened by code.** Ollama silently drops the middle of a prompt that is too long, and the model then answers without it. Long lists from older turns are therefore replaced by a note to look them up again, which also keeps old data out of new answers. Whole turns are dropped only when there is still no room.
 - **Instances hold no conversation state** when `SESSION_DB_URL` is set, so the agent can run as several replicas.
 
 ### Adding a capability
@@ -92,6 +96,15 @@ Results for `qwen3:8b` on the first 26 requests, five runs each:
 
 The first version proposed a price of $5.00 for "Take $5 off GC-25", and asked for permission instead of showing the card for "Cancel the oldest pending order". Rewording the tool descriptions fixed some requests and broke others. What worked for prices was moving the arithmetic into the tool, and asking for the number before its meaning so that a minus sign is not lost. Oldest and newest orders needed a prompt rule and an example.
 
+Routing complex changes to `qwen3:30b` does not pay off on these requests, so it is off by default. Three runs each, with 16,384 context tokens:
+
+| | Passed | Wrong cards | Median time per turn |
+| --- | --- | --- | --- |
+| `qwen3:8b` only (the default) | 105 of 108 | 0 | 1.2 s |
+| Complex changes on `qwen3:30b` (`OLLAMA_COMPLEX_MODEL=qwen3:30b`) | 101 of 108 | 0 | 3.9 s |
+
+`qwen3:30b` asks more often where the requests expect a card, for example which headphones "make them $250" means. That is safe, but slower for the administrator. Its turns take longer because it reasons before it answers.
+
 The agent was improved against these same requests, so expect a lower score on new ones. When a request goes wrong, add it to `agent/src/evals/scenarios.ts` first.
 
 ## Operations
@@ -99,6 +112,7 @@ The agent was improved against these same requests, so expect a lower score on n
 - `GET /agent/health`: the process is up. `GET /agent/ready`: the store API and the model are available.
 - Logs are JSON. Every applied change is logged with its old and new value.
 - Lines about a tool call carry the session ID and tool call ID, and the trace ID when tracing is on.
+- The context (`OLLAMA_CONTEXT_TOKENS`, 16,384 by default) must not exceed what the models support. Otherwise `/agent/ready` fails and the reason is logged at startup. If Ollama ever truncates a prompt anyway, the error `prompt exceeded the context and was truncated by Ollama` is logged and `store.prompt.truncated` is set on the trace.
 - Each turn has a time limit (`TURN_TIMEOUT_MS`), a maximum number of model calls (`AGENT_MAX_STEPS`) and a maximum reply length per call (`AGENT_MAX_OUTPUT_TOKENS`). Reaching either maximum is logged as a warning, and the chat tells the administrator. Requests are rate limited per client address. Idle conversations are deleted after two hours.
 
 ### Tracing
@@ -117,7 +131,7 @@ Each turn is one trace. ADK creates the spans, and the agent adds the attributes
 | Span | Shows |
 | --- | --- |
 | `invoke_workflow` (the turn) | Duration, session ID, and what the administrator typed (`store.user.query`) |
-| `generate_content` | Each model call: duration, model, tokens in and out, why it stopped |
+| `generate_content` | Each model call: duration, model, tokens in and out, why it stopped, and the request's `store.intent`, `store.complexity` and `store.complexity.reasons` |
 | `execute_tool` | Each tool call: duration, tool, tool call ID, `store.tool.status` and `store.tool.error` |
 
 - `store.tool.status` tells whether a change was proposed, applied, declined or refused. `store.tool.error` gives the reason, for example `STALE_PROPOSAL`.
