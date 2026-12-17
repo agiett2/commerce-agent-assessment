@@ -2,7 +2,7 @@ import { createUIMessageStream, pipeUIMessageStreamToResponse } from 'ai';
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
-import type { ChatService } from '../chat/services/chat.service.js';
+import type { IChatTurnRunner } from '../chat/models/chat.model.js';
 import type { ChatMessage } from '../chat/models/contract.model.js';
 import { ChatError } from '../chat/models/errors.model.js';
 import { toUiStream } from '../chat/utils/ui-stream.util.js';
@@ -11,7 +11,7 @@ import { parseChatRequest } from './models/chat-request.model.js';
 import { describeTurnError } from './utils/turn-error.util.js';
 
 export interface IAppDependencies {
-  chat: ChatService;
+  chat: IChatTurnRunner;
   /** Named checks that must all pass before this instance should receive traffic. */
   readiness: Record<string, () => Promise<boolean>>;
   rateLimitPerMinute: number;
@@ -46,7 +46,7 @@ export function createApp({ chat, readiness, rateLimitPerMinute, logger }: IAppD
   return app;
 }
 
-function chatHandler(chat: ChatService, logger: Logger): RequestHandler {
+function chatHandler(chat: IChatTurnRunner, logger: Logger): RequestHandler {
   return (req, res) => {
     const { sessionId, input } = parseChatRequest(req.body);
     const startedAt = Date.now();

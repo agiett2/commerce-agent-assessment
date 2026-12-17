@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ChatInput } from '../../chat/services/chat.service.js';
+import type { ChatInput } from '../../chat/models/chat.model.js';
 
 const MAX_MESSAGE_LENGTH = 4_000;
 

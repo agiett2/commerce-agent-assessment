@@ -1,7 +1,7 @@
 import { type BaseSessionService, ContextFilterPlugin, type Event, type LlmAgent, Runner, StreamingMode } from '@google/adk';
 import type { Content } from '@google/genai';
 import type { Logger } from '../../logger.js';
-import type { IDecision } from '../models/contract.model.js';
+import type { ChatInput, IChatTurnRunner } from '../models/chat.model.js';
 import { ChatError } from '../models/errors.model.js';
 import { GuardrailsPlugin } from '../plugins/guardrails.plugin.js';
 import { TraceQueryPlugin } from '../plugins/trace-query.plugin.js';
@@ -14,8 +14,6 @@ export const ADMIN_USER_ID = 'admin';
 
 const REMEMBERED_TURNS = 12;
 
-export type ChatInput = { type: 'text'; text: string } | { type: 'decision'; decision: IDecision };
-
 export interface IChatLimits {
   turnTimeoutMs: number;
   /** Model calls per turn. Stops a confused model from calling tools forever. */
@@ -23,7 +21,7 @@ export interface IChatLimits {
 }
 
 /** Runs conversation turns. All conversation state is in the session service, so instances are interchangeable. */
-export class ChatService {
+export class ChatService implements IChatTurnRunner {
   private readonly runner: Runner;
   private readonly busySessions = new Set<string>();
 
