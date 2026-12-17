@@ -16,8 +16,9 @@ Reply written by code ◄─ Store API ◄─ Applied only if unchanged ◄─ C
 
 The model does one job: turn a sentence into a tool call. Code does everything that must be right:
 
-- **Permission to write.** A write tool can only return a plan. Applying it takes a click, which is tied to the original arguments and cannot be replayed.
+- **Permission to write.** A write tool can only return a plan. Applying it takes a click, which is tied to the proposed change and cannot be replayed.
 - **Rules and arithmetic.** Allowed status changes, price limits and "10% off" are calculated in code.
+- **What was actually said.** A price the administrator stated, and the variant they chose, are checked against the conversation before a card is shown. If no variant was chosen, the assistant has to ask.
 - **Fresh data.** On confirmation the plan is made again. If anything on the card would differ, including a warning, nothing is written.
 - **The report.** After a write, the reply comes from the tool, so the model cannot claim something that did not happen.
 

@@ -4,6 +4,7 @@ import type { Logger } from '../../logger.js';
 import type { ChatInput, IChatTurnRunner } from '../models/chat.model.js';
 import { ChatError } from '../models/errors.model.js';
 import { GuardrailsPlugin } from '../plugins/guardrails.plugin.js';
+import { HistoryPlugin } from '../plugins/history.plugin.js';
 import { TraceQueryPlugin } from '../plugins/trace-query.plugin.js';
 import { TypedApprovalPlugin } from '../plugins/typed-approval.plugin.js';
 import { assertAwaitingDecision, toDecisionContent } from '../utils/proposals.util.js';
@@ -18,6 +19,8 @@ export interface IChatLimits {
   turnTimeoutMs: number;
   /** Model calls per turn. Stops a confused model from calling tools forever. */
   maxSteps: number;
+  /** The size of the model's context, which the instructions, the conversation and the reply share. */
+  contextTokens: number;
 }
 
 /** Runs conversation turns. All conversation state is in the session service, so instances are interchangeable. */
@@ -37,6 +40,7 @@ export class ChatService implements IChatTurnRunner {
       sessionService: sessions,
       plugins: [
         new ContextFilterPlugin({ numInvocationsToKeep: REMEMBERED_TURNS }),
+        new HistoryPlugin(limits.contextTokens),
         new TraceQueryPlugin(),
         new TypedApprovalPlugin(),
         new GuardrailsPlugin(logger),

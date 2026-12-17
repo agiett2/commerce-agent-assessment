@@ -22,7 +22,7 @@ async function start({
 } = {}) {
   const logger = createLogger('silent');
   const agent = createStoreAgent({ llm, store: new FakeStore(), logger, maxOutputTokens: 2048 });
-  const chat = new ChatService(agent, sessions, { turnTimeoutMs, maxSteps: 8 }, logger);
+  const chat = new ChatService(agent, sessions, { turnTimeoutMs, maxSteps: 8, contextTokens: 8192 }, logger);
   const app = createApp({ chat, readiness: { llm: async () => ready }, rateLimitPerMinute, logger });
   const server = app.listen(0, '127.0.0.1');
   onTestFinished(() => void server.close());

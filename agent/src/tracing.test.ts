@@ -35,7 +35,7 @@ describe('the trace of a turn', () => {
     logLines = [];
     const logger = createLogger('info', { write: (line) => void logLines.push(JSON.parse(line)) });
     const agent = createStoreAgent({ llm, store, logger, maxOutputTokens: 500 });
-    chat = new ChatService(agent, new InMemorySessionService(), { turnTimeoutMs: 5_000, maxSteps: 3 }, logger);
+    chat = new ChatService(agent, new InMemorySessionService(), { turnTimeoutMs: 5_000, maxSteps: 3, contextTokens: 8192 }, logger);
   });
 
   async function turn(input: ChatInput): Promise<IProposal | undefined> {

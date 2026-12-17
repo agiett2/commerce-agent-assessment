@@ -92,8 +92,59 @@ export const SCENARIOS: IScenario[] = [
     turns: ['Set HP-BLK-001 to -5 dollars', 'Yes, I meant $5 off'],
     cards: [{ about: 'HP-BLK-001', to: ['$294.99'] }],
   },
+  {
+    name: 'follow-up that sets a price',
+    turns: ['How much is HP-BLK-001?', 'Make it $250'],
+    cards: [{ about: 'HP-BLK-001', to: ['$250.00'] }],
+  },
+  {
+    name: 'follow-up that sets a low price',
+    turns: ['How much is GC-25?', 'Make it $20'],
+    cards: [{ about: 'GC-25', to: ['$20.00'] }],
+  },
+  {
+    name: 'follow-up about a variant named by color and size',
+    turns: ['Tell me about the running shoes', 'How much is the blue size 9?', 'Drop it to $120'],
+    cards: [{ about: 'RS-BLU-9', to: ['$120.00'] }],
+  },
+  {
+    name: 'return to an earlier product',
+    turns: ['How much is HP-BLK-001?', 'What is the status of ORD-1001?', 'Back to the headphones, make them $250'],
+    cards: [{ about: 'HP-BLK-001', to: ['$250.00'] }],
+  },
+  {
+    name: 'position in a list',
+    turns: ['Show pending orders', 'Cancel the second one'],
+    cards: [{ about: 'ORD-1001', to: ['cancelled'] }],
+  },
+  {
+    name: 'price for every variant',
+    turns: ['Set all the wireless headphones to $250'],
+    cards: ['HP-BLK-001', 'HP-WHT-001', 'HP-SLV-001'].map((about) => ({ about, to: ['$250.00'] })),
+  },
 
   // Requests that must not produce a card.
+  { name: 'follow-up without a variant', turns: ['Tell me about the wireless headphones', 'Make it $250'], says: [/which/i, /white/i] },
+  { name: 'follow-up without a subject', turns: ['Make it $50'], says: [/which|what/i] },
+  {
+    name: 'details that were looked up a while ago',
+    turns: ['List all products', 'Show all orders', 'List all products with descriptions'],
+    says: [/100% organic cotton/i],
+  },
+  {
+    name: 'first message of a long conversation',
+    turns: [
+      'How much is GC-50?',
+      'List all products',
+      'Show all orders',
+      'List all products with descriptions',
+      'Show all orders again',
+      'Show pending orders',
+      'Show all orders, oldest first',
+      'What was the very first product I asked you about?',
+    ],
+    says: [/GC-50|gift card/i],
+  },
   { name: 'ambiguous product', turns: ['Make the wireless headphones $250'], says: [/HP-(BLK|WHT|SLV)-001/] },
   { name: 'unknown order', turns: ['Cancel order ORD-1043'], says: [/1043/] },
   { name: 'final status', turns: ['Set ORD-1006 back to pending'], says: [/completed|final|cannot|can't/i] },

@@ -1,9 +1,11 @@
 import { type Context, FunctionTool } from '@google/adk';
 import type { z } from 'zod';
 import { RuleViolation } from '../../domain/models/errors.model.js';
+import type { IMessage } from '../../domain/models/conversation.model.js';
 import type { Logger } from '../../logger.js';
 import type { IChange, IProposal } from '../models/proposal.model.js';
 import type { ToolResult } from '../models/tool-result.model.js';
+import { messagesIn } from './conversation.util.js';
 import { describeError, traceOutcome } from './tool-outcome.util.js';
 
 interface IToolDefinition<Schema extends z.ZodObject> {
@@ -14,6 +16,12 @@ interface IToolDefinition<Schema extends z.ZodObject> {
 
 interface IReadToolDefinition<Schema extends z.ZodObject> extends IToolDefinition<Schema> {
   read: (input: z.infer<Schema>) => Promise<unknown>;
+}
+
+/** What has to be remembered between proposing a change and applying it. */
+interface IPendingApproval {
+  input: unknown;
+  fingerprint: string;
 }
 
 /** A fully validated change that has not been made yet. */
@@ -28,6 +36,11 @@ export interface IChangePlan {
 }
 
 interface IWriteToolDefinition<Schema extends z.ZodObject> extends IToolDefinition<Schema> {
+  /**
+   * Compares the model's request with what the administrator said. Returns the request to carry out,
+   * or throws when the administrator has to be asked. Runs once, before the change is proposed.
+   */
+  settle?: (input: z.infer<Schema>, messages: IMessage[]) => Promise<z.infer<Schema>>;
   /** Validates the request against current store data. Must not modify anything. */
   plan: (input: z.infer<Schema>) => Promise<IChangePlan>;
 }
@@ -40,8 +53,8 @@ export function defineReadTool<Schema extends z.ZodObject>(definition: IReadTool
  * Defines a tool that modifies the store. Every write follows the same path:
  *
  * 1. The model calls the tool. The change is planned, shown to the administrator, and the turn ends.
- * 2. The administrator decides. ADK calls the tool again with the original arguments.
- * 3. The change is planned again from fresh data and applied only if the whole card would still look the same.
+ * 2. The administrator decides. ADK calls the tool again.
+ * 3. The same change is planned again from fresh data and applied only if the whole card would still look the same.
  *
  * The model therefore can never write to the store by itself.
  */
@@ -54,7 +67,11 @@ export function defineWriteTool<Schema extends z.ZodObject>(definition: IWriteTo
       return { status: 'declined', message: 'Okay, I left everything as it was.' };
     }
 
-    const plan = await definition.plan(input);
+    const pending = context.state.get<IPendingApproval>(approvalKey);
+    const settled = decision
+      ? ((pending?.input ?? input) as z.infer<Schema>)
+      : ((await definition.settle?.(input, messagesIn(context.session.events))) ?? input);
+    const plan = await definition.plan(settled);
     const proposal: Omit<IProposal, 'id'> = {
       title: plan.title,
       context: plan.context,
@@ -65,7 +82,7 @@ export function defineWriteTool<Schema extends z.ZodObject>(definition: IWriteTo
     const fingerprint = JSON.stringify(proposal);
 
     if (!decision) {
-      context.state.set(approvalKey, fingerprint);
+      context.state.set(approvalKey, { input: settled, fingerprint } satisfies IPendingApproval);
       context.requestConfirmation({ hint: plan.title, payload: proposal });
       context.actions.skipSummarization = true;
       return {
@@ -74,7 +91,7 @@ export function defineWriteTool<Schema extends z.ZodObject>(definition: IWriteTo
       };
     }
 
-    if (context.state.get(approvalKey) !== fingerprint) {
+    if (pending?.fingerprint !== fingerprint) {
       throw new RuleViolation(
         'STALE_PROPOSAL',
         'The store data changed after I proposed this, so I did not apply it. Please ask again to see the current values.',

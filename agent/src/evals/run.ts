@@ -54,7 +54,11 @@ async function evaluate(store: StoreClient): Promise<boolean> {
   const chat = new ChatService(
     createStoreAgent({ llm, store, logger, maxOutputTokens: config.AGENT_MAX_OUTPUT_TOKENS }),
     new InMemorySessionService(),
-    { turnTimeoutMs: config.TURN_TIMEOUT_MS, maxSteps: config.AGENT_MAX_STEPS },
+    {
+        turnTimeoutMs: config.TURN_TIMEOUT_MS,
+        maxSteps: config.AGENT_MAX_STEPS,
+        contextTokens: config.OLLAMA_CONTEXT_TOKENS,
+      },
     logger,
   );
 

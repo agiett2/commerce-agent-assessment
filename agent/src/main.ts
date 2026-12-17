@@ -41,7 +41,11 @@ async function main(): Promise<void> {
     chat: new ChatService(
       createStoreAgent(agent),
       sessions,
-      { turnTimeoutMs: config.TURN_TIMEOUT_MS, maxSteps: config.AGENT_MAX_STEPS },
+      {
+        turnTimeoutMs: config.TURN_TIMEOUT_MS,
+        maxSteps: config.AGENT_MAX_STEPS,
+        contextTokens: config.OLLAMA_CONTEXT_TOKENS,
+      },
       logger,
     ),
     readiness: { store: () => store.isHealthy(), llm: () => llm.isReady() },

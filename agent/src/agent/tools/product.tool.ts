@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { RuleViolation } from '../../domain/models/errors.model.js';
 import { findProduct, findVariantBySku } from '../../domain/services/product-lookup.service.js';
 import { assertPrice, formatPrice, normalizeDescription, priceAfter, priceWarnings } from '../../domain/rules/product.rules.js';
+import { settlePriceChange } from '../../domain/rules/price-request.rules.js';
+import { assertVariantWasChosen } from '../../domain/rules/variant-choice.rules.js';
 import type { Logger } from '../../logger.js';
 import type { IProductStore } from '../../domain/models/store-port.model.js';
 import type { IProduct } from '../../domain/models/store.model.js';
@@ -17,8 +19,8 @@ export function createProductTools(store: IProductStore, logger: Logger) {
         name: 'find_products',
         description:
           'Search products by name, description or SKU. Returns each variant with its SKU and price. Use an empty query to list everything.',
-        parameters: z.object({ query: z.string().describe('One or two words, or a SKU') }),
-        read: async ({ query }) => {
+        parameters: z.object({ query: z.string().optional().describe('One or two words, or a SKU. Empty for everything') }),
+        read: async ({ query = '' }) => {
           const page = await store.searchProducts(query.trim(), MAX_LISTED_PRODUCTS);
           return { totalMatches: page.pagination.totalItems, products: page.data.map(summarize) };
         },
@@ -42,6 +44,12 @@ export function createProductTools(store: IProductStore, logger: Logger) {
             .describe('"to $8" and "to -2" are set_to, "up $8" and "8% more" are increase_by, "$8 off" and "down 8%" are decrease_by'),
           unit: z.enum(['dollars', 'percent']),
         }),
+        settle: async ({ sku, ...proposed }, messages) => {
+          const { product, variant } = await findVariantBySku(store, sku);
+          const change = settlePriceChange(variant.price, proposed, messages);
+          assertVariantWasChosen(product, variant, change.value, messages);
+          return { sku, ...change };
+        },
         plan: async ({ sku, ...change }) => {
           const { product, variant } = await findVariantBySku(store, sku);
           const price = priceAfter(variant.price, change);

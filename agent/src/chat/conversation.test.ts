@@ -23,7 +23,7 @@ describe('a conversation with the agent', () => {
     store = new FakeStore();
     const logger = createLogger('silent');
     const agent = createStoreAgent({ llm, store, logger, maxOutputTokens: 500 });
-    chat = new ChatService(agent, new InMemorySessionService(), { turnTimeoutMs: 5_000, maxSteps: 3 }, logger);
+    chat = new ChatService(agent, new InMemorySessionService(), { turnTimeoutMs: 5_000, maxSteps: 3, contextTokens: 8192 }, logger);
   });
 
   async function turn(input: ChatInput) {
@@ -129,7 +129,7 @@ describe('a conversation with the agent', () => {
 
     it('changes nothing when declined', async () => {
       llm.willCall(priceCall);
-      const { proposals } = await say('Change the price');
+      const { proposals } = await say('Change the price of SKU-001');
       const reply = await decide(proposals[0], false);
       expect(reply.text).toBe('Okay, I left everything as it was.');
       expect(store.writes).toEqual([]);
@@ -137,7 +137,7 @@ describe('a conversation with the agent', () => {
 
     it('refuses to apply a proposal when the data changed in the meantime', async () => {
       llm.willCall(priceCall);
-      const { proposals } = await say('Change the price');
+      const { proposals } = await say('Change the price of SKU-001');
       store.products[0]!.variants[0]!.price = 60;
       const reply = await decide(proposals[0], true);
       expect(reply.text).toContain('changed after I proposed this');
@@ -176,7 +176,7 @@ describe('a conversation with the agent', () => {
 
     it('does not apply the same proposal twice', async () => {
       llm.willCall(priceCall);
-      const { proposals } = await say('Change the price');
+      const { proposals } = await say('Change the price of SKU-001');
       await decide(proposals[0], true);
       await expect(decide(proposals[0], true)).rejects.toThrow('already been answered');
       expect(store.writes).toHaveLength(1);
@@ -188,7 +188,7 @@ describe('a conversation with the agent', () => {
 
     it('admits uncertainty when an approved write gets no answer', async () => {
       llm.willCall(priceCall);
-      const { proposals } = await say('Change the price');
+      const { proposals } = await say('Change the price of SKU-001');
       store.failNextWriteWith = new StoreUnavailableError('timeout');
       const reply = await decide(proposals[0], true);
       expect(reply.text).toContain('cannot tell whether the change was saved');
@@ -200,7 +200,7 @@ describe('a conversation with the agent', () => {
 
     it('points to the card without asking the model, and the card still works', async () => {
       llm.willCall(priceCall);
-      const { proposals } = await say('Change the price');
+      const { proposals } = await say('Change the price of SKU-001');
       for (const text of ['yes', 'Yes please, do it!']) {
         expect(await say(text)).toEqual({ text: REMINDER, proposals: [], storeChanged: false });
       }
@@ -225,20 +225,20 @@ describe('a conversation with the agent', () => {
 
     it('leaves a "yes" to the model when it asked something after the proposal', async () => {
       llm.willCall(priceCall).willSay('Shall I look up ORD-1001?').willSay('It is pending.');
-      await say('Change the price');
+      await say('Change the price of SKU-001');
       await say('And my order?');
       expect((await say('yes')).text).toBe('It is pending.');
     });
 
     it('leaves a correction to the model', async () => {
       llm.willCall(priceCall).willSay('Let me change that.');
-      await say('Change the price');
+      await say('Change the price of SKU-001');
       expect((await say('yes, but make it $50')).text).toBe('Let me change that.');
     });
 
     it('mentions every card when several are waiting', async () => {
       llm.willCall(cancelCall, priceCall);
-      const { proposals } = await say('Cancel the order and change the price');
+      const { proposals } = await say('Cancel the order and change the price of SKU-001');
       expect((await say('confirm')).text).toContain('each card');
       await decide(proposals[0], false);
       expect((await say('confirm')).text).toBe(REMINDER);
@@ -288,7 +288,7 @@ describe('a conversation with the agent', () => {
       ['a refund', { name: 'update_order_status', args: { orderNumber: '1001', status: 'refunded' } }, 'cannot make refunds'],
     ])('gives the model a clear reason for %s', async (_, call, reason) => {
       llm.willCall(call).willSay('An explanation');
-      const { proposals, text } = await say('Do it');
+      const { proposals, text } = await say('Do it for SKU-001');
 
       const lastPart = llm.requests[1]?.contents.at(-1)?.parts?.[0];
       expect(lastPart?.functionResponse?.response).toMatchObject({
@@ -310,7 +310,7 @@ describe('a conversation with the agent', () => {
       llm
         .willCall(setPrice('cheap'))
         .willCall(priceCall);
-      const { proposals } = await say('Change the price');
+      const { proposals } = await say('Change the price of SKU-001');
       expect(proposals).toHaveLength(1);
     });
 
@@ -363,6 +363,33 @@ describe('a conversation with the agent', () => {
     expect(history).toContain('Change the price of SKU-001');
     expect(history).toContain('now costs $49.99');
     expect(history).not.toContain('adk_request_confirmation');
+  });
+
+  describe('when a follow-up leaves something open', () => {
+    it('uses the price the administrator stated, also when confirming', async () => {
+      llm.willSay('It costs $40.00.').willCall(decreasePrice(20, 'dollars'));
+      await say('How much is SKU-001?');
+      const { proposals } = await say('Make it $25');
+      expect(proposals[0]?.changes[0]?.to).toBe('$25.00');
+      await decide(proposals[0], true);
+      expect(store.writes).toEqual(['price variant-1 25']);
+    });
+
+    it('makes the model ask when it picked a variant by itself', async () => {
+      llm.willSay('They come in black and white.').willCall(setPrice(25)).willSay('Which one?');
+      await say('Tell me about the headphones');
+      expect(await say('Make it $25')).toMatchObject({ text: 'Which one?', proposals: [] });
+      llm.willCall(setPrice(25, 'SKU-0010'));
+      expect((await say('the white one')).proposals[0]?.title).toContain('SKU-0010');
+    });
+  });
+
+  it('starts a new session without anything from another one', async () => {
+    llm.willCall(priceCall).willSay('What are you asking about?');
+    await say('Change the price of SKU-001');
+    const input: ChatInput = { type: 'text', text: 'How much is it?' };
+    for await (const _ of chat.runTurn('session-2', input, new AbortController().signal));
+    expect(llm.requests.at(-1)?.contents).toEqual([{ role: 'user', parts: [{ text: 'How much is it?' }] }]);
   });
 
   it('rejects a second message while the first is still being answered', async () => {

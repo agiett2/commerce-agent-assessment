@@ -64,23 +64,25 @@ In `agent/src` and `admin-ui/src/app`, each feature groups its files by type, an
 
 ### Design decisions
 
-- **The model can only propose.** A small local model will sometimes misread a request, so a person approves every write. This costs one click per change. It uses ADK's tool confirmation, which ties an approval to the original arguments and cannot be replayed.
+- **The model can only propose.** A small local model will sometimes misread a request, so a person approves every write. This costs one click per change. It uses ADK's tool confirmation, which ties an approval to the proposed change and cannot be replayed.
 - **Rules are enforced in code, not in the prompt.** The store API accepts any status transition and negative prices, so `domain/` is the only safeguard for changes made through the chat.
 - **Cancelling uses `/cancel`, not `/status`**, because only the former can return items to stock. Orders already marked as shipped are cancelled without restocking.
 - **Writes are never retried.** If the store does not answer, the assistant says it cannot tell whether the change was saved.
-- **Price arithmetic is done in code.** For "10% off", the model passes on the number and the direction, and the tool works out the price. Any negative number is refused with a hint instead of being read as a discount.
-- **Prices need a SKU**, because prices belong to variants. For a product with several, the assistant is told to ask which one.
+- **Price arithmetic is done in code.** For "10% off", the model passes on the number and the direction, and the tool works out the price. Any negative number is refused with a hint instead of being read as a discount. If the administrator stated the new price ("make it $20"), that price is used, even when the model turned it into a discount.
+- **Prices need a SKU**, because prices belong to variants. For a product with several, the tool refuses a variant that nobody chose in the conversation, so the assistant has to ask which one.
+- **Each chat is a session of its own.** "New chat" starts a new session ID, so nothing from earlier chats reaches the model, and their cards cannot be approved from the new one.
+- **History is shortened by code.** Ollama silently drops the start of a prompt that is too long. Long lists from older turns are therefore replaced by a note to look them up again, which also keeps old data out of new answers. Whole turns are dropped only when there is still no room.
 - **Instances hold no conversation state** when `SESSION_DB_URL` is set, so the agent can run as several replicas.
 
 ### Adding a capability
 
-Describe it with `defineReadTool` or `defineWriteTool` (from `agent/src/agent/utils/define-tool.util.ts`) in a `*.tool.ts` file in `agent/src/agent/tools/`. A write tool supplies only `plan()`, which returns the changes to show and how to apply them. Confirmation, staleness checks, error messages and the UI card come with it.
+Describe it with `defineReadTool` or `defineWriteTool` (from `agent/src/agent/utils/define-tool.util.ts`) in a `*.tool.ts` file in `agent/src/agent/tools/`. A write tool supplies only `plan()`, which returns the changes to show and how to apply them. An optional `settle()` compares the model's arguments with what the administrator said. Confirmation, staleness checks, error messages and the UI card come with it.
 
 ## Evals
 
-The unit tests script the model, so they prove the rules but not how Qwen3 behaves. `npm run eval` sends 26 typical requests through the real model, agent and store API. It compares the confirmation cards exactly, because a wrong card is the costly mistake: someone may approve it.
+The unit tests script the model, so they prove the rules but not how Qwen3 behaves. `npm run eval` sends typical requests and follow-up conversations through the real model, agent and store API. It compares the confirmation cards exactly, because a wrong card is the costly mistake: someone may approve it.
 
-Results for `qwen3:8b`, five runs per request:
+Results for `qwen3:8b` on the first 26 requests, five runs each:
 
 | | Before | After |
 | --- | --- | --- |
@@ -132,5 +134,7 @@ Each turn is one trace. ADK creates the spans, and the agent adds the attributes
 - **Shipping an order only changes its status.** It does not create a shipment record, so cancelling a partially shipped order without one restocks nothing and the stock must be adjusted by hand. Refunds are not supported.
 - **A change made at the same moment can be overwritten.** The data is checked again just before a write, but the store API has no conditional updates to rule out a change in between.
 - **A negative price in words can be misread.** "Set it to -3" is refused, but "make it cost minus 3 dollars" is proposed as $3 off. The card shows the resulting price.
+- **One request for many variants is not handled in one go.** "Set all the headphones to $250" leads to a question or a single card, and the eval for it fails.
+- **Prices in words are not checked.** "Make it twenty dollars" relies on the model alone.
 - **Rate limits and the one-turn-at-a-time check are per replica.**
 - **Reloading the page starts a new conversation.**
