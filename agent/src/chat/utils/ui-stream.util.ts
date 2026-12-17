@@ -2,7 +2,7 @@ import { type Event, getFunctionCalls } from '@google/adk';
 import { FinishReason } from '@google/genai';
 import type { InferUIMessageChunk } from 'ai';
 import { toolResultsIn } from '../../agent/models/tool-result.model.js';
-import { textOf } from '../../llm/utils/ollama-protocol.util.js';
+import { textOf } from '../../content.js';
 import type { ChatMessage } from '../models/contract.model.js';
 import { proposalsIn } from './proposals.util.js';
 

@@ -1,4 +1,5 @@
-import type { Content, FunctionDeclaration, Part, Schema } from '@google/genai';
+import type { Content, FunctionDeclaration, Schema } from '@google/genai';
+import { textOf } from '../../content.js';
 import type { IOllamaMessage, IOllamaTool } from '../models/ollama.model.js';
 
 /** Conversions from the Gemini-style types ADK uses to Ollama's wire types. */
@@ -29,14 +30,6 @@ function toMessages({ role, parts = [] }: Content): IOllamaMessage[] {
     });
   }
   return messages;
-}
-
-/** Joins visible text, leaving out the model's private reasoning. */
-export function textOf(parts: Part[] = []): string {
-  return parts
-    .filter((part) => part.text && !part.thought)
-    .map((part) => part.text)
-    .join('');
 }
 
 export function toOllamaTool(declaration: FunctionDeclaration): IOllamaTool {
