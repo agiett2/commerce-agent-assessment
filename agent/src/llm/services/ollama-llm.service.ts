@@ -2,11 +2,9 @@ import { BaseLlm, type BaseLlmConnection, type LlmRequest, type LlmResponse } fr
 import { type Content, FinishReason, type Part, type Tool } from '@google/genai';
 import { trace } from '@opentelemetry/api';
 import { textOf } from '../../content.js';
+import { LLM_UNAVAILABLE } from '../models/errors.model.js';
 import type { IOllamaChunk } from '../models/ollama.model.js';
 import { toOllamaMessages, toOllamaTool } from '../utils/ollama-protocol.util.js';
-
-/** Reported as `errorCode` on the response: ADK reduces thrown errors to their message. */
-export const LLM_UNAVAILABLE = 'LLM_UNAVAILABLE';
 
 class LlmUnavailableError extends Error {
   override name = 'LlmUnavailableError';

@@ -2,7 +2,8 @@ import type { LlmRequest, LlmResponse } from '@google/adk';
 import { Type } from '@google/genai';
 import { describe, expect, it } from 'vitest';
 import { startStub } from '../../testing/http-stub.js';
-import { LLM_UNAVAILABLE, OllamaLlm } from './ollama-llm.service.js';
+import { LLM_UNAVAILABLE } from '../models/errors.model.js';
+import { OllamaLlm } from './ollama-llm.service.js';
 
 const request: LlmRequest = {
   contents: [

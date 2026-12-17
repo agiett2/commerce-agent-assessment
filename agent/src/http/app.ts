@@ -5,10 +5,10 @@ import { z } from 'zod';
 import type { ChatService } from '../chat/services/chat.service.js';
 import type { ChatMessage } from '../chat/models/contract.model.js';
 import { ChatError } from '../chat/models/errors.model.js';
-import { AgentRunError, toUiStream } from '../chat/utils/ui-stream.util.js';
-import { LLM_UNAVAILABLE } from '../llm/services/ollama-llm.service.js';
+import { toUiStream } from '../chat/utils/ui-stream.util.js';
 import type { Logger } from '../logger.js';
 import { parseChatRequest } from './models/chat-request.model.js';
+import { describeTurnError } from './utils/turn-error.util.js';
 
 export interface IAppDependencies {
   chat: ChatService;
@@ -69,19 +69,6 @@ function chatHandler(chat: ChatService, logger: Logger): RequestHandler {
     });
     pipeUIMessageStreamToResponse({ response: res, stream });
   };
-}
-
-/** The response has already started when a turn fails, so errors travel inside the stream. */
-function describeTurnError(error: unknown): string {
-  if (error instanceof ChatError) return error.message;
-  const code = error instanceof AgentRunError ? error.code : undefined;
-  if (code === LLM_UNAVAILABLE) {
-    return 'The language model is not available. Check that Ollama is running and the model is installed.';
-  }
-  if (code === 'INVOCATION_ABORTED') {
-    return 'Sorry, this is taking longer than it should, so I stopped. Could you try again in a moment? A shorter request may help.';
-  }
-  return 'Something went wrong. Please try again.';
 }
 
 function errorHandler(logger: Logger): ErrorRequestHandler {
