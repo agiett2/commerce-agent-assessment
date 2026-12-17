@@ -2,7 +2,7 @@ import { InMemorySessionService } from '@google/adk';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createStoreAgent } from '../agent/store.agent.js';
 import { createLogger } from '../logger.js';
-import { StoreUnavailableError } from '../store/services/store-client.service.js';
+import { StoreUnavailableError } from '../domain/models/errors.model.js';
 import { buildOrder, FakeStore } from '../testing/fake-store.js';
 import { ScriptedLlm } from '../testing/scripted-llm.js';
 import type { ChatInput } from './models/chat.model.js';

@@ -1,9 +1,8 @@
 import { type Context, FunctionTool } from '@google/adk';
 import { SpanStatusCode, trace } from '@opentelemetry/api';
 import type { z } from 'zod';
-import { RuleViolation } from '../../domain/models/errors.model.js';
+import { RuleViolation, StoreApiError, StoreUnavailableError } from '../../domain/models/errors.model.js';
 import type { Logger } from '../../logger.js';
-import { StoreApiError, StoreUnavailableError } from '../../store/services/store-client.service.js';
 import type { IChange, IProposal } from '../models/proposal.model.js';
 import type { ToolResult } from '../models/tool-result.model.js';
 

@@ -3,14 +3,14 @@ import { RuleViolation } from '../../domain/models/errors.model.js';
 import { findProduct, findVariantBySku } from '../../domain/services/product-lookup.service.js';
 import { assertPrice, formatPrice, normalizeDescription, priceAfter, priceWarnings } from '../../domain/rules/product.rules.js';
 import type { Logger } from '../../logger.js';
-import type { StoreClient } from '../../store/services/store-client.service.js';
-import type { IProduct } from '../../store/models/store.model.js';
+import type { IProductStore } from '../../domain/models/store-port.model.js';
+import type { IProduct } from '../../domain/models/store.model.js';
 import { defineReadTool, defineWriteTool } from '../utils/define-tool.util.js';
 import { numberArgument } from '../utils/number-argument.util.js';
 
 const MAX_LISTED_PRODUCTS = 20;
 
-export function createProductTools(store: StoreClient, logger: Logger) {
+export function createProductTools(store: IProductStore, logger: Logger) {
   return [
     defineReadTool(
       {
