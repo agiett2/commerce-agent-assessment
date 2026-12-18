@@ -6,6 +6,10 @@ import { ChatError } from '../models/errors.model.js';
 /** The name ADK gives to the function call that asks the client for a confirmation. */
 const CONFIRMATION_CALL = 'adk_request_confirmation';
 
+/**
+ * The proposals that an event asks the administrator to confirm, each with the ID of its
+ * confirmation call.
+ */
 export function proposalsIn(event: Event): IProposal[] {
   return getFunctionCalls(event)
     .filter((call) => call.name === CONFIRMATION_CALL)
@@ -15,6 +19,7 @@ export function proposalsIn(event: Event): IProposal[] {
     });
 }
 
+/** The message that passes the administrator's Confirm or Decline back to ADK for the proposal. */
 export function toDecisionContent({ proposalId, approved }: IDecision): Content {
   return {
     role: 'user',

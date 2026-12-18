@@ -9,7 +9,9 @@ import { classifyRequest, type IClassification } from '../rules/request-intent.r
 
 /** A model that can say whether it can take requests right now, and if not, why. */
 export interface IRoutableLlm extends BaseLlm {
+  /** Whether the model can take requests now. */
   isReady(): Promise<boolean>;
+  /** Why the model cannot take requests, or undefined when it can. */
   problem(): Promise<string | undefined>;
 }
 
@@ -40,6 +42,10 @@ export class RoutingLlm extends BaseLlm {
     super({ model: regular.model });
   }
 
+  /**
+   * Classifies the request, sends it to the chosen model, and yields its replies. If the stronger
+   * model fails before answering, the regular model answers instead.
+   */
   override async *generateContentAsync(
     request: LlmRequest,
     stream = false,
@@ -65,6 +71,7 @@ export class RoutingLlm extends BaseLlm {
     }
   }
 
+  /** Not supported: live connections are not routed. */
   override connect(): Promise<BaseLlmConnection> {
     return Promise.reject(new Error('Live connections are not supported'));
   }
@@ -74,10 +81,14 @@ export class RoutingLlm extends BaseLlm {
     return this.regular.isReady();
   }
 
+  /** The regular model's problem, if any. The stronger model's is only logged. */
   problem(): Promise<string | undefined> {
     return this.regular.problem();
   }
 
+  /**
+   * Whether the stronger model can be used, checked at most once a minute. Logs when that changes.
+   */
   async isStrongAvailable(): Promise<boolean> {
     const now = Date.now();
     if (this.availability && now - this.availability.checkedAt < AVAILABILITY_TTL_MS) {
@@ -93,6 +104,7 @@ export class RoutingLlm extends BaseLlm {
     return isAvailable;
   }
 
+  /** Remembers the route for evals and records it on the span of the model call. */
   private record(route: IRoute): void {
     this.lastRoute = route;
     // The span of this model call. ADK records the regular model's name, so the real one is set here.

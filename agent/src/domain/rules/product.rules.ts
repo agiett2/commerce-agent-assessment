@@ -6,11 +6,15 @@ const LARGE_CHANGE_RATIO = 0.5;
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
+/** Formats an amount as US dollars, for example 1234.5 as "$1,234.50". */
 export function formatPrice(amount: number): string {
   return currency.format(amount);
 }
 
-/** The store API does not validate prices, so a negative price would otherwise be saved. */
+/**
+ * Throws `INVALID_PRICE` unless the price is a real number from $0 to $1,000,000 with at most two
+ * decimal places. The store API does not validate prices, so a bad one would otherwise be saved.
+ */
 export function assertPrice(price: number): void {
   if (!Number.isFinite(price) || price < 0) {
     throw new RuleViolation('INVALID_PRICE', 'A price cannot be negative.');
@@ -24,13 +28,18 @@ export function assertPrice(price: number): void {
   }
 }
 
+/** A price change as the model proposes it: set to an amount, or raise or lower by dollars or percent. */
 export interface IPriceChange {
   change: 'set_to' | 'increase_by' | 'decrease_by';
   value: number;
   unit: 'dollars' | 'percent';
 }
 
-/** Works out the new price in code, because language models are unreliable at arithmetic. */
+/**
+ * Works out the price after a change, rounded to the cent. It is done in code because language
+ * models are unreliable at arithmetic. Throws `INVALID_PRICE` for a negative or zero amount, or for
+ * setting a price to a percentage.
+ */
 export function priceAfter(current: number, { change, value, unit }: IPriceChange): number {
   // "To -5" can arrive as any kind of change, and guessing that it means "5 off" could be wrong.
   if (value < 0) {
@@ -54,7 +63,10 @@ export function priceAfter(current: number, { change, value, unit }: IPriceChang
   return Math.round(price * 100) / 100;
 }
 
-/** Valid but suspicious prices, for example a misplaced decimal point. */
+/**
+ * Warnings for a valid but suspicious new price, such as one from a misplaced decimal point: the
+ * item becoming free, or a move of more than 50% from the current price. Empty when nothing is off.
+ */
 export function priceWarnings(current: number, next: number): string[] {
   if (next === 0) return ['This makes the item free.'];
   if (current > 0 && Math.abs(next - current) / current > LARGE_CHANGE_RATIO) {
@@ -64,6 +76,7 @@ export function priceWarnings(current: number, next: number): string[] {
   return [];
 }
 
+/** Trims a product description and throws `INVALID_DESCRIPTION` if it is empty or over 2,000 characters. */
 export function normalizeDescription(input: string): string {
   const description = input.trim();
   if (!description) {

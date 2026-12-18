@@ -4,6 +4,10 @@ import { ProposalCard } from '../proposal-card/proposal-card.component';
 
 const EXAMPLES = ['Show pending orders', 'Mark order ORD-1002 as shipped', 'Change the price of HP-BLK-001 to $279.99'];
 
+/**
+ * The chat with the store assistant: the conversation, its proposal cards, example requests and the
+ * message box.
+ */
 @Component({
   selector: 'app-chat-panel',
   imports: [ProposalCard],
@@ -70,6 +74,7 @@ export class ChatPanel {
 
   private readonly _log = viewChild.required<ElementRef<HTMLElement>>('log');
 
+  /** Keeps the conversation scrolled to the newest message as replies stream in. */
   constructor() {
     afterRenderEffect(() => {
       this.session.messages();
@@ -79,6 +84,7 @@ export class ChatPanel {
     });
   }
 
+  /** Whether the draft can be sent: it is not blank and the assistant is not busy with a reply. */
   protected canSend(): boolean {
     return this.draft().trim() !== '' && !this.session.isBusy();
   }

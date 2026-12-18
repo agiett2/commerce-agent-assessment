@@ -25,6 +25,7 @@ export async function startEvalStore(): Promise<IEvalStore> {
     env: { ...process.env, DATA_DIR: dataDir, PORT: String(port) },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
+  /** Stops the server and deletes the temporary data. */
   const stop = async () => {
     server.kill();
     await rm(dataDir, { recursive: true, force: true });
@@ -42,6 +43,7 @@ export async function startEvalStore(): Promise<IEvalStore> {
   return { store, stop };
 }
 
+/** A port that is free right now, found by letting the system pick one for a moment. */
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = createServer().once('error', reject);

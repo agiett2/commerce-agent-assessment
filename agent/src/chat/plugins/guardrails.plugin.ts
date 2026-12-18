@@ -15,6 +15,10 @@ export class GuardrailsPlugin extends BasePlugin {
     super('guardrails');
   }
 
+  /**
+   * Replaces the step-limit error with a reply that asks the administrator to split the request.
+   * Other errors pass through.
+   */
   override async onModelErrorCallback({
     callbackContext,
     error,
@@ -33,6 +37,10 @@ export class GuardrailsPlugin extends BasePlugin {
     });
   }
 
+  /**
+   * Logs a reply cut off by the output token limit, and a prompt that Ollama truncated. Changes
+   * nothing.
+   */
   override async afterModelCallback({
     callbackContext,
     llmResponse,

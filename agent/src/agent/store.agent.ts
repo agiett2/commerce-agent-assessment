@@ -5,6 +5,10 @@ import { createProductTools } from './tools/product.tool.js';
 import { isDecided, toolResultsIn } from './models/tool-result.model.js';
 import { IAgentConfigs } from './models/agent.model.js';
 
+/**
+ * Builds the store administrator agent with its instructions, order and product tools, and model
+ * settings.
+ */
 export function createStoreAgent(agent: IAgentConfigs): LlmAgent {
   return new LlmAgent({
     name: 'store_admin_agent',

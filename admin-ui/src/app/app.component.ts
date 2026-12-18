@@ -3,6 +3,7 @@ import { ChatPanel } from './chat/components/chat-panel/chat-panel.component';
 import { OrdersPanel } from './orders/components/orders-panel/orders-panel.component';
 import { ProductsPanel } from './products/components/products-panel/products-panel.component';
 
+/** The admin page: recent orders, products, and the chat with the store assistant. */
 @Component({
   selector: 'app-root',
   imports: [ChatPanel, OrdersPanel, ProductsPanel],

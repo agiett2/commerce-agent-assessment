@@ -21,10 +21,16 @@ const ALLOWED_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   partially_refunded: [],
 };
 
+/** The statuses an order in `status` may move to next; empty for a final status. */
 export function allowedNextStatuses(status: OrderStatus): readonly OrderStatus[] {
   return ALLOWED_TRANSITIONS[status];
 }
 
+/**
+ * Throws unless `order` may move to `next`: `NO_CHANGE` if it is already there,
+ * `REFUND_NOT_SUPPORTED` for a refund status, and `INVALID_TRANSITION`, listing the allowed
+ * statuses, for any move the table above does not allow.
+ */
 export function assertTransition(order: IOrder, next: OrderStatus): void {
   if (order.status === next) {
     throw new RuleViolation('NO_CHANGE', `Order ${order.orderNumber} is already ${humanize(next)}.`);
@@ -48,8 +54,9 @@ export function assertTransition(order: IOrder, next: OrderStatus): void {
 }
 
 /**
- * Whether cancelling should return items to stock. The store API returns every item that has no
- * recorded shipment, but changing a status to shipped records none, so it would also return items
+ * Whether cancelling `order` should return its items to stock: not once it has shipped, or when it
+ * is partially shipped with no shipment recorded. The store API returns every item without a
+ * recorded shipment, and setting a status to shipped records none, so it would also restock items
  * that have already left the warehouse.
  */
 export function restocksOnCancel({ status, fulfillmentStatus }: IOrder): boolean {
@@ -57,7 +64,10 @@ export function restocksOnCancel({ status, fulfillmentStatus }: IOrder): boolean
   return status !== 'partially_shipped' || fulfillmentStatus !== 'unfulfilled';
 }
 
-/** Accepts "ORD-1043", "ord 1043", "#1043" and "1043". */
+/**
+ * Turns "ORD-1043", "ord 1043", "#1043" or "1043" into the canonical "ORD-1043". Throws
+ * `INVALID_ORDER_NUMBER` for anything else.
+ */
 export function normalizeOrderNumber(input: string): string {
   const match = /^\s*(?:ORD[-\s]?|#)?(\d+)\s*$/i.exec(input);
   if (!match) {
@@ -66,6 +76,7 @@ export function normalizeOrderNumber(input: string): string {
   return `ORD-${match[1]}`;
 }
 
+/** Makes a status readable in a message, for example "on_hold" as "on hold". */
 export function humanize(status: string): string {
   return status.replaceAll('_', ' ');
 }

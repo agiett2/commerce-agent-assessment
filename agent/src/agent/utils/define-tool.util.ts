@@ -45,6 +45,10 @@ interface IWriteToolDefinition<Schema extends z.ZodObject> extends IToolDefiniti
   plan: (input: z.infer<Schema>) => Promise<IChangePlan>;
 }
 
+/**
+ * Defines a tool that only reads from the store. Its result is returned to the model as `ok` with
+ * the data.
+ */
 export function defineReadTool<Schema extends z.ZodObject>(definition: IReadToolDefinition<Schema>, logger: Logger) {
   return createTool(definition, logger, async (input) => ({ status: 'ok', data: await definition.read(input) }));
 }
@@ -104,6 +108,10 @@ export function defineWriteTool<Schema extends z.ZodObject>(definition: IWriteTo
   });
 }
 
+/**
+ * Wraps a tool's logic in an ADK tool: gives it a logger for the call, records the outcome on the
+ * trace, and turns any error into an `error` result, or `failed` if it happened after approval.
+ */
 function createTool<Schema extends z.ZodObject>(
   { name, description, parameters }: IToolDefinition<Schema>,
   logger: Logger,

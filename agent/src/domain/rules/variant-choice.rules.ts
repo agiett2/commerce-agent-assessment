@@ -7,10 +7,13 @@ const CHOOSES_BY_OTHER_MEANS =
   /\b(?:all|both|each|every|any|ones|variants|everything|others?|rest|cheapest|lowest|highest|most|least|first|second|third|fourth|fifth|sixth|last)\b/i;
 
 /**
- * Refuses a variant that the model picked by itself. "Make it $250" after talking about headphones in
- * three colors must lead to a question, not to a card for the first color.
+ * Throws `UNCLEAR_VARIANT` when the model picked `variant` by itself instead of the administrator
+ * choosing it. "Make it $250" for headphones in three colors must lead to a question, not to a card
+ * for the first color.
  *
- * Reads the conversation from the newest message back, and narrows the variants down by what was said.
+ * Products with one variant always pass. Otherwise it reads the conversation newest first and
+ * narrows the variants by SKUs and words from their names; an SKU settles it at once. A message
+ * that chooses by other means ("all of them", "the cheapest") also accepts the model's pick.
  */
 export function assertVariantWasChosen(
   product: IProduct,
@@ -46,11 +49,16 @@ export function assertVariantWasChosen(
   if (CHOOSES_BY_OTHER_MEANS.test(latest) && candidates.includes(variant)) return;
   throw unclear(product, wasNarrowed ? candidates : product.variants);
 
+  /**
+   * Throws unless the model's variant is among those chosen, or the latest message chose by other
+   * means.
+   */
   function assertIncluded(chosen: IProductVariant[]): void {
     if (!chosen.includes(variant) && !CHOOSES_BY_OTHER_MEANS.test(latest)) throw unclear(product, product.variants);
   }
 }
 
+/** The `UNCLEAR_VARIANT` error, asking the administrator to choose one of `variants` by SKU and name. */
 function unclear(product: IProduct, variants: IProductVariant[]): RuleViolation {
   const options = variants.map(({ sku, name }) => `${sku} (${name})`).join(', ');
   return new RuleViolation(
@@ -59,7 +67,11 @@ function unclear(product: IProduct, variants: IProductVariant[]): RuleViolation 
   );
 }
 
-/** The variants that share the most words with the message. Complete when it says their whole name. */
+/**
+ * The candidates whose distinctive name words (the ones not every variant shares, such as a color)
+ * appear most often in the message. `areComplete` is true when the message names all of their
+ * distinctive words, so the match is exact rather than partial.
+ */
 function bestMatches(product: IProduct, candidates: IProductVariant[], words: Set<string>) {
   const names = product.variants.map(({ name }) => wordsIn(name));
   const shared = names.reduce((common, name) => new Set(inBoth(common, name)));
@@ -72,15 +84,20 @@ function bestMatches(product: IProduct, candidates: IProductVariant[], words: Se
   return { variants: matches.map(({ variant }) => variant), areComplete: matches.every(({ size }) => size === best) };
 }
 
+/** The words found in both sets. */
 function inBoth(a: Set<string>, b: Set<string>): string[] {
   return [...a].filter((word) => b.has(word));
 }
 
+/** Whether the text contains `sku` as a whole word, ignoring case. */
 function mentionsSku(text: string, sku: string): boolean {
   return text.toLowerCase().split(/[^\w-]+/).includes(sku.trim().toLowerCase());
 }
 
-/** Lower-case words without a plural "s", so that "headphone" matches "Headphones". */
+/**
+ * The distinct words of a text, lower-cased and without a possessive or plural "s", so "headphone"
+ * matches "Headphones". Prices like "$50" stay one word. Words shorter than `minLength` are dropped.
+ */
 function wordsIn(text: string, minLength = 1): Set<string> {
   const words = text.toLowerCase().replace(/['’]s\b/g, '').match(/\$?[\p{L}\p{N}]+(?:\.\d+)?/gu) ?? [];
   return new Set(words.filter((word) => word.length >= minLength).map((word) => (word.length > 3 ? word.replace(/s$/, '') : word)));

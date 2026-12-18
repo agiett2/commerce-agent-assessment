@@ -30,6 +30,10 @@ export interface IOutcome {
  */
 export type Grade = 'pass' | 'wrong_card' | 'incomplete';
 
+/**
+ * Grades the outcomes of one scenario run. A card before the last turn, or one not expected, is
+ * `wrong_card`. A missing card, missing reply text or failed turn is `incomplete`.
+ */
 export function grade({ cards: expected = [], says = [] }: IScenario, outcomes: IOutcome[]): Grade {
   const missing = [...expected];
   for (const [index, { cards }] of outcomes.entries()) {
@@ -44,6 +48,9 @@ export function grade({ cards: expected = [], says = [] }: IScenario, outcomes: 
   return isComplete && outcomes.every(({ error }) => !error) ? 'pass' : 'incomplete';
 }
 
+/**
+ * Whether a card is about the expected record and has exactly the expected new values, in order.
+ */
 function matches({ title, changes }: IOutcome['cards'][number], { about, to }: IExpectedCard): boolean {
   return (
     mentions(title, about) &&

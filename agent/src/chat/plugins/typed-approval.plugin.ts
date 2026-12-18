@@ -8,6 +8,10 @@ export class TypedApprovalPlugin extends BasePlugin {
     super('typed-approval');
   }
 
+  /**
+   * Returns a reminder to use the card instead of running the agent, when the message answers an
+   * open proposal.
+   */
   override async beforeAgentCallback({
     callbackContext,
   }: {

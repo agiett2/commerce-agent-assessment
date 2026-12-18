@@ -23,7 +23,12 @@ export async function deleteIdleSessions(
   return idle.length;
 }
 
+/**
+ * Deletes idle sessions once a minute and logs the result. The timer does not keep the process
+ * alive.
+ */
 export function startSessionCleaner(sessions: BaseSessionService, ttlMs: number, logger: Logger): NodeJS.Timeout {
+  /** One cleanup pass. Logs a failure instead of throwing, so the timer keeps running. */
   const clean = async () => {
     try {
       const deleted = await deleteIdleSessions(sessions, ttlMs);

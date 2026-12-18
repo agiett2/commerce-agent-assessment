@@ -12,6 +12,10 @@ import { numberArgument } from '../utils/number-argument.util.js';
 
 const MAX_LISTED_PRODUCTS = 20;
 
+/**
+ * The product tools the model can call: search products, and propose a new variant price or product
+ * description.
+ */
 export function createProductTools(store: IProductStore, logger: Logger) {
   return [
     defineReadTool(
@@ -102,6 +106,10 @@ export function createProductTools(store: IProductStore, logger: Logger) {
   ];
 }
 
+/**
+ * Only what the model needs about a product: name, description, status, and each variant with its
+ * SKU and formatted price.
+ */
 function summarize({ name, description, status, variants }: IProduct) {
   return {
     name,

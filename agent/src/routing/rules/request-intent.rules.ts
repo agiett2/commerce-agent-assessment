@@ -52,6 +52,10 @@ export function classifyRequest(messages: IMessage[]): IClassification {
   return { intent, complexity: unique.length > 0 ? 'complex' : 'simple', reasons: unique };
 }
 
+/**
+ * Whether a message asks for a change, asks for information, or neither. A change word wins over a
+ * question.
+ */
 function intentOf(text: string): Intent {
   if (CHANGE.test(text)) return 'change';
   if (LOOKUP.test(text)) return 'lookup';

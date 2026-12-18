@@ -4,7 +4,10 @@ import type { IProduct, IProductVariant } from '../models/store.model.js';
 
 const MAX_CANDIDATES = 10;
 
-/** Prices live on variants, and only a SKU identifies a variant unambiguously. */
+/**
+ * Finds the variant with this SKU, ignoring case, and its product. Throws `SKU_NOT_FOUND` if there
+ * is none. Prices live on variants, and only a SKU identifies a variant unambiguously.
+ */
 export async function findVariantBySku(
   store: IProductSearch,
   sku: string,
@@ -17,7 +20,10 @@ export async function findVariantBySku(
   throw new RuleViolation('SKU_NOT_FOUND', `No product has the SKU "${sku}".`);
 }
 
-/** Resolves a SKU or product name, refusing to guess when several products match. */
+/**
+ * Finds one product by SKU or name. An exact match wins over a partial one. Throws
+ * `PRODUCT_NOT_FOUND` if nothing matches, and `AMBIGUOUS_PRODUCT` rather than guess when several do.
+ */
 export async function findProduct(store: IProductSearch, skuOrName: string): Promise<IProduct> {
   const { data: products } = await store.searchProducts(skuOrName.trim(), MAX_CANDIDATES);
 
@@ -38,6 +44,7 @@ export async function findProduct(store: IProductSearch, skuOrName: string): Pro
   return matches[0]!;
 }
 
+/** Whether two strings are equal, ignoring case and surrounding spaces. */
 function equalsIgnoreCase(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }

@@ -29,6 +29,10 @@ export class HistoryPlugin extends BasePlugin {
     super('history');
   }
 
+  /**
+   * Shortens the conversation in each request to the room left after the instructions, tools and
+   * reply.
+   */
   override async beforeModelCallback({ llmRequest }: { llmRequest: LlmRequest }): Promise<undefined> {
     const { systemInstruction, tools, maxOutputTokens = 0 } = llmRequest.config ?? {};
     const available = this.contextTokens - maxOutputTokens - tokensIn([systemInstruction, tools], CHARACTERS_PER_PROMPT_TOKEN);
@@ -36,6 +40,10 @@ export class HistoryPlugin extends BasePlugin {
   }
 }
 
+/**
+ * Fits the conversation into `maxTokens`, as described on {@link HistoryPlugin}. The latest turn is
+ * always kept in full.
+ */
 export function fitHistory(contents: Content[], maxTokens: number): Content[] {
   const turns = splitIntoTurns(contents);
   for (let index = 0; index < turns.length - 1; index++) {
@@ -65,17 +73,20 @@ function shorten(turn: Content[]): Content[] {
   }));
 }
 
+/** Cuts a long model reply down to its first 200 characters. */
 function withoutLongReply(part: Part): Part {
   if (!part.text || part.text.length <= MAX_OLD_LENGTH) return part;
   return { ...part, text: `${part.text.slice(0, SHORTENED_REPLY_LENGTH)}...` };
 }
 
+/** Replaces a long tool result with a note telling the model to call the tool again. */
 function withoutLongResult(part: Part): Part {
   const { functionResponse } = part;
   if (!functionResponse || JSON.stringify(functionResponse.response ?? {}).length <= MAX_OLD_LENGTH) return part;
   return { ...part, functionResponse: { ...functionResponse, response: REMOVED_RESULT } };
 }
 
+/** A rough token count, estimated from the length of the value as JSON. */
 function tokensIn(value: unknown, charactersPerToken = CHARACTERS_PER_TOKEN): number {
   return Math.ceil(JSON.stringify(value).length / charactersPerToken);
 }

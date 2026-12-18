@@ -10,14 +10,19 @@ export class ChatSession {
   private readonly _store = inject(StoreService);
   private readonly _chat = signal(this._createChat());
 
+  /** The messages of the current conversation, including those still streaming. */
   readonly messages = () => this._chat().messages;
+  /** The error of the last request, if it failed. */
   readonly error = () => this._chat().error;
+  /** Whether a message was sent and its reply has not finished. */
   readonly isBusy = () => ['submitted', 'streaming'].includes(this._chat().status);
 
+  /** Sends a typed message to the assistant. */
   send(text: string): void {
     void this._chat().sendMessage({ text });
   }
 
+  /** Sends the administrator's Confirm or Decline on a proposal card. */
   decide(proposal: IProposal, approved: boolean): void {
     void this._chat().sendMessage({
       role: 'user',
@@ -35,15 +40,21 @@ export class ChatSession {
     return undefined;
   }
 
+  /** Sends the last message again, after a reply failed. */
   retry(): void {
     void this._chat().regenerate();
   }
 
+  /** Stops any reply in progress and starts a new, empty conversation with a new session ID. */
   reset(): void {
     void this._chat().stop();
     this._chat.set(this._createChat());
   }
 
+  /**
+   * A new conversation with a new session ID. Sends only the newest message, and reloads the store
+   * data when the agent reports a change.
+   */
   private _createChat(): Chat<ChatMessage> {
     return new Chat<ChatMessage>({
       id: crypto.randomUUID(),

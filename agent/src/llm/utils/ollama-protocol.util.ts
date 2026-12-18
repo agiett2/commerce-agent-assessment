@@ -4,6 +4,7 @@ import type { IOllamaMessage, IOllamaTool } from '../models/ollama.model.js';
 
 /** Conversions from the Gemini-style types ADK uses to Ollama's wire types. */
 
+/** Converts ADK's conversation into Ollama chat messages. */
 export function toOllamaMessages(contents: Content[]): IOllamaMessage[] {
   return contents.flatMap(toMessages);
 }
@@ -32,6 +33,7 @@ function toMessages({ role, parts = [] }: Content): IOllamaMessage[] {
   return messages;
 }
 
+/** Converts a tool declaration into an Ollama tool, with its parameters as JSON Schema. */
 export function toOllamaTool(declaration: FunctionDeclaration): IOllamaTool {
   return {
     type: 'function',

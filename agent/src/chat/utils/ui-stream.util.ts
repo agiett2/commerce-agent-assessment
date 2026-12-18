@@ -31,6 +31,7 @@ export async function* toUiStream(events: AsyncIterable<Event>): AsyncGenerator<
   let openBlock: string | undefined;
   let hasOutput = false;
 
+  /** Streams text into the open text block, opening a new one first if needed. */
   function* write(delta: string): Generator<Chunk> {
     if (!openBlock) {
       openBlock = `text-${blockCount++}`;
@@ -40,6 +41,7 @@ export async function* toUiStream(events: AsyncIterable<Event>): AsyncGenerator<
     yield { type: 'text-delta', id: openBlock, delta };
   }
 
+  /** Ends the open text block, if there is one. */
   function* closeBlock(): Generator<Chunk> {
     if (openBlock) yield { type: 'text-end', id: openBlock };
     openBlock = undefined;

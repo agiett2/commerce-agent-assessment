@@ -16,6 +16,10 @@ import { defineReadTool, defineWriteTool } from '../utils/define-tool.util.js';
 const MAX_LISTED_ORDERS = 20;
 const orderNumber = z.string().describe('Order number, for example ORD-1043');
 
+/**
+ * The order tools the model can call: look up one order, list orders, and propose a status change
+ * or cancellation.
+ */
 export function createOrderTools(store: IOrderStore, logger: Logger) {
   return [
     defineReadTool(
@@ -84,6 +88,9 @@ export function createOrderTools(store: IOrderStore, logger: Logger) {
   ];
 }
 
+/**
+ * Finds an order by any accepted spelling of its number. Throws `ORDER_NOT_FOUND` if there is none.
+ */
 async function requireOrder(store: IOrderStore, input: string): Promise<IOrder> {
   const number = normalizeOrderNumber(input);
   const order = await store.findOrder(number);
@@ -91,6 +98,10 @@ async function requireOrder(store: IOrderStore, input: string): Promise<IOrder> 
   return order;
 }
 
+/**
+ * Warnings shown on the card for a status change: that a cancellation is final, whether items
+ * return to stock, that a paid order gets no refund, or that an order ships unpaid.
+ */
 function statusWarnings(order: IOrder, next: OrderStatus): string[] {
   if (next === 'cancelled') {
     const stock = restocksOnCancel(order)
@@ -104,6 +115,7 @@ function statusWarnings(order: IOrder, next: OrderStatus): string[] {
   return isShipping && order.paymentStatus !== 'paid' ? [`Payment is still ${humanize(order.paymentStatus)}.`] : [];
 }
 
+/** The date an order was placed, as YYYY-MM-DD. */
 function dateOf(order: IOrder): string {
   return order.createdAt.slice(0, 10);
 }

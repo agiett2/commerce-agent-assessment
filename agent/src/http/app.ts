@@ -18,6 +18,10 @@ export interface IAppDependencies {
   logger: Logger;
 }
 
+/**
+ * Builds the HTTP app: health and readiness checks, the rate-limited chat endpoint, and error
+ * responses.
+ */
 export function createApp({ chat, readiness, rateLimitPerMinute, logger }: IAppDependencies): Express {
   const app = express();
   app.disable('x-powered-by');
@@ -46,6 +50,10 @@ export function createApp({ chat, readiness, rateLimitPerMinute, logger }: IAppD
   return app;
 }
 
+/**
+ * Handles POST /agent/chat: runs the turn and streams it to the browser. Logs unexpected failures;
+ * the browser gets a readable error either way.
+ */
 function chatHandler(chat: IChatTurnRunner, logger: Logger): RequestHandler {
   return (req, res) => {
     const { sessionId, input } = parseChatRequest(req.body);
@@ -71,6 +79,10 @@ function chatHandler(chat: IChatTurnRunner, logger: Logger): RequestHandler {
   };
 }
 
+/**
+ * Turns request errors into plain-text responses: 400 for an invalid request, the given status for
+ * other client errors, and a generic 500 otherwise.
+ */
 function errorHandler(logger: Logger): ErrorRequestHandler {
   return (error, _req, res, next) => {
     if (res.headersSent) return next(error);

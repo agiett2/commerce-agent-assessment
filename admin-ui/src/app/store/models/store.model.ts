@@ -46,6 +46,7 @@ export interface IProduct {
 
 export type ProductChanges = Partial<Omit<IProduct, 'id' | 'variants'>>;
 
+/** The variant marked as default, or the first one. Undefined for a product without variants. */
 export function defaultVariant(product: IProduct): IProductVariant | undefined {
   return product.variants.find((variant) => variant.isDefault) ?? product.variants[0];
 }

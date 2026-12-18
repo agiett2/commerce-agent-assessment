@@ -6,6 +6,10 @@ import { ProductEditor } from '../product-editor/product-editor.component';
 
 const SEARCH_DELAY_MS = 250;
 
+/**
+ * The product list with search, showing each default variant, and the editor for the product being
+ * edited.
+ */
 @Component({
   selector: 'app-products-panel',
   imports: [CurrencyPipe, ProductEditor],
@@ -67,6 +71,9 @@ export class ProductsPanel {
   protected readonly products = this._store.products;
   protected readonly editing = signal<IProduct | undefined>(undefined);
 
+  /**
+   * Searches for the term once typing pauses for 250 ms, so not every keystroke sends a request.
+   */
   protected searchFor(term: string): void {
     clearTimeout(this._searchTimer);
     this._searchTimer = setTimeout(() => this._store.productSearch.set(term.trim()), SEARCH_DELAY_MS);

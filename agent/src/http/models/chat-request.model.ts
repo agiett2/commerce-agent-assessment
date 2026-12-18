@@ -19,6 +19,10 @@ const ChatRequestSchema = z.object({
   }),
 });
 
+/**
+ * Validates a chat request from the UI and returns its session ID and input: typed text or a
+ * decision on a proposal. Throws a `ZodError` for anything else.
+ */
 export function parseChatRequest(body: unknown): { sessionId: string; input: ChatInput } {
   const { id, message } = ChatRequestSchema.parse(body);
   const [part] = message.parts;

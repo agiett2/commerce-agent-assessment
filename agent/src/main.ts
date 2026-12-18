@@ -13,6 +13,10 @@ import { IAgentConfigs } from './agent/models/agent.model.js';
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
+/**
+ * Starts the agent service: loads the config, connects to the store and model, starts the session
+ * cleaner and HTTP server, and shuts down gracefully on SIGTERM or SIGINT.
+ */
 async function main(): Promise<void> {
   const config = loadConfig();
   const logger = createLogger(config.LOG_LEVEL);
@@ -69,6 +73,7 @@ async function main(): Promise<void> {
   process.once('SIGINT', shutDown);
 }
 
+/** Stores sessions in the database at SESSION_DB_URL, or in memory when it is not set. */
 async function createSessionService(config: Config): Promise<BaseSessionService> {
   if (!config.SESSION_DB_URL) return new InMemorySessionService();
   const sessions = new DatabaseSessionService(config.SESSION_DB_URL);

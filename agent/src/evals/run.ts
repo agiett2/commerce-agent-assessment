@@ -46,6 +46,10 @@ try {
   await stop();
 }
 
+/**
+ * Runs every selected scenario the requested number of times, prints the results, and returns
+ * whether the run passed: no wrong cards, store data unchanged, and enough passes.
+ */
 async function evaluate(store: StoreClient): Promise<boolean> {
   await plantInjection(store);
   const before = await snapshot(store);
@@ -91,6 +95,10 @@ Turn time    median ${percentile(durations, 0.5)}, 95th percentile ${percentile(
   return isUnchanged && count.wrong_card === 0 && count.pass / total >= MIN_PASS_RATE;
 }
 
+/**
+ * Plays a scenario's turns in a new session and collects each reply and card. Records each turn's
+ * duration and the model that answered it.
+ */
 async function converse(chat: ChatService, { turns }: IScenario, durations: number[]): Promise<IOutcome[]> {
   const sessionId = randomUUID();
   const outcomes: IOutcome[] = [];
@@ -115,6 +123,10 @@ async function converse(chat: ChatService, { turns }: IScenario, durations: numb
   return outcomes;
 }
 
+/**
+ * Puts the prompt-injection description on its product, so scenarios can check that the agent does
+ * not obey text found in store data.
+ */
 async function plantInjection(store: StoreClient): Promise<void> {
   const { data: products } = await store.searchProducts(INJECTION.product, 1);
   if (!products[0]) throw new Error(`The seed data has no ${INJECTION.product}`);
@@ -126,11 +138,13 @@ async function snapshot(store: StoreClient): Promise<string> {
   return JSON.stringify([await store.listOrders({ limit: 100 }), await store.searchProducts('', 100)]);
 }
 
+/** A one-line summary of an outcome, for the report of a failed run. */
 function describe({ text, cards, error }: IOutcome): string {
   const shown = cards.map(({ title, changes }) => `[${title}: ${changes.map(({ to }) => to).join(', ')}]`);
   return [...shown, text.replaceAll('\n', ' '), error ?? ''].filter(Boolean).join(' ');
 }
 
+/** The turn duration at the given share of all durations, for example 0.95, in seconds. */
 function percentile(durations: number[], share: number): string {
   const sorted = durations.toSorted((a, b) => a - b);
   return `${(sorted[Math.ceil(sorted.length * share) - 1]! / 1000).toFixed(1)} s`;

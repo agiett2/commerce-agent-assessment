@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { ORDER_STATUSES, type IOrder, type OrderStatus } from '../../../store/models/store.model';
 import { describeError, StoreService } from '../../../store/services/store.service';
 
+/** The most recent orders, each with a menu to change its status directly. */
 @Component({
   selector: 'app-orders-panel',
   imports: [CurrencyPipe, DatePipe],
@@ -57,6 +58,10 @@ export class OrdersPanel {
   protected readonly orders = this._store.orders;
   protected readonly updateError = signal('');
 
+  /**
+   * Saves the status chosen in the menu. On failure, puts the menu back and shows the error.
+   * Reloads the store data either way.
+   */
   protected async updateStatus(order: IOrder, select: HTMLSelectElement): Promise<void> {
     this.updateError.set('');
     try {

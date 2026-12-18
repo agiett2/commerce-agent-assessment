@@ -3,10 +3,16 @@ import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } fr
 import { defaultVariant, type IProduct } from '../../../store/models/store.model';
 import { describeError, StoreService } from '../../../store/services/store.service';
 
+/** A text field that starts empty. */
 const text = () => new FormControl('', { nonNullable: true });
+/** A required price field that cannot be negative. */
 const price = (value: number) =>
   new FormControl(value, { nonNullable: true, validators: [Validators.required, Validators.min(0)] });
 
+/**
+ * A dialog for editing a product's details and the price of each variant. Opens when shown, and
+ * emits `closed` when it closes.
+ */
 @Component({
   selector: 'app-product-editor',
   imports: [ReactiveFormsModule],
@@ -96,10 +102,12 @@ export class ProductEditor implements OnInit {
     tags: text(),
   });
 
+  /** Opens the dialog once it is rendered. */
   constructor() {
     afterNextRender(() => this._dialog().nativeElement.showModal());
   }
 
+  /** Fills the form with the product's current values, one price field per variant. */
   ngOnInit(): void {
     const product = this.product();
     for (const variant of product.variants) this.form.controls.prices.push(price(variant.price));
@@ -107,6 +115,10 @@ export class ProductEditor implements OnInit {
     this.form.patchValue({ name, description, shortDescription, status, vendor, brand, tags: tags.join(', ') });
   }
 
+  /**
+   * Saves the product details, then each price that changed. Closes the dialog on success, shows
+   * the error otherwise, and reloads the store data either way.
+   */
   protected async save(): Promise<void> {
     if (this.form.invalid) return;
     const { prices, tags, ...changes } = this.form.getRawValue();

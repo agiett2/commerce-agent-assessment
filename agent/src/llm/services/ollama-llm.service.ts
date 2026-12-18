@@ -17,6 +17,7 @@ const MIN_TOKENS_PER_CHARACTER = 1 / 8;
 /** Set on a response whose prompt was cut short. */
 export const PROMPT_TRUNCATED = 'promptTruncated';
 
+/** Ollama could not be reached or failed. Reported to ADK as an `LLM_UNAVAILABLE` response. */
 class LlmUnavailableError extends Error {
   override name = 'LlmUnavailableError';
 }
@@ -37,6 +38,10 @@ export class OllamaLlm extends BaseLlm {
     this.baseUrl = options.baseUrl.replace(/\/$/, '');
   }
 
+  /**
+   * Sends the request to Ollama and yields the replies. When Ollama is unavailable it yields an
+   * `LLM_UNAVAILABLE` error response instead of throwing.
+   */
   override async *generateContentAsync(
     request: LlmRequest,
     stream = false,
@@ -50,6 +55,10 @@ export class OllamaLlm extends BaseLlm {
     }
   }
 
+  /**
+   * Streams Ollama's reply as partial text when `stream` is set, then yields the complete reply
+   * with its tool calls, finish reason, token usage, and whether the prompt was truncated.
+   */
   private async *generate(request: LlmRequest, stream: boolean, signal?: AbortSignal): AsyncGenerator<LlmResponse> {
     // ADK assumes that every model it does not know is Gemini.
     trace.getActiveSpan()?.setAttribute('gen_ai.provider.name', 'ollama');
@@ -89,6 +98,7 @@ export class OllamaLlm extends BaseLlm {
     };
   }
 
+  /** Not supported: Ollama has no live connections. */
   override connect(): Promise<BaseLlmConnection> {
     return Promise.reject(new Error('Live connections are not supported by Ollama'));
   }
@@ -120,6 +130,10 @@ export class OllamaLlm extends BaseLlm {
     }
   }
 
+  /**
+   * Builds the Ollama chat request from ADK's request, and counts the characters sent to detect
+   * truncation later.
+   */
   private requestBody({ contents, config }: LlmRequest) {
     const system = systemText(config?.systemInstruction);
     const tools = (config?.tools ?? []).flatMap((tool) => (tool as Tool).functionDeclarations ?? []);
@@ -140,6 +154,10 @@ export class OllamaLlm extends BaseLlm {
     return { body, sentCharacters: JSON.stringify([messages, ollamaTools]).length };
   }
 
+  /**
+   * Posts to Ollama's chat endpoint and yields the streamed chunks. Throws `LlmUnavailableError` if
+   * Ollama cannot be reached or refuses.
+   */
   private async *chat(body: object, signal?: AbortSignal): AsyncGenerator<IOllamaChunk> {
     let response: Response;
     try {
@@ -161,6 +179,7 @@ export class OllamaLlm extends BaseLlm {
   }
 }
 
+/** Parses a stream of JSON lines, one object per line, as they arrive. */
 async function* parseJsonLines(body: ReadableStream<Uint8Array>): AsyncGenerator<IOllamaChunk> {
   let buffer = '';
   for await (const text of body.pipeThrough(new TextDecoderStream() as ReadableWritablePair<string, Uint8Array>)) {

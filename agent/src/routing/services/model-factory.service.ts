@@ -5,6 +5,7 @@ import { type IRoutableLlm, RoutingLlm } from './routing-llm.service.js';
 
 /** The model the agent talks to: the configured one, or a router when OLLAMA_COMPLEX_MODEL names another. */
 export function createModel(config: Config, logger: Logger): IRoutableLlm {
+  /** An Ollama model with the shared URL and context size. */
   const create = (model: string, think: boolean) =>
     new OllamaLlm({
       baseUrl: config.OLLAMA_URL,

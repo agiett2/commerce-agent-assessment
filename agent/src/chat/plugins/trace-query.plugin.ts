@@ -11,6 +11,7 @@ export class TraceQueryPlugin extends BasePlugin {
     super('trace-query');
   }
 
+  /** Adds the administrator's message to the active span as `store.user.query`. */
   override async beforeRunCallback({ invocationContext }: { invocationContext: InvocationContext }): Promise<undefined> {
     const query = textOf(invocationContext.userContent?.parts);
     // Empty when the administrator pressed Confirm or Decline.

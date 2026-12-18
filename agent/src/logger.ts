@@ -9,6 +9,7 @@ export function createLogger(level: string, destination?: DestinationStream): Lo
   return destination ? pino(options, destination) : pino(options);
 }
 
+/** The active span's trace ID, added to every log line. Empty outside a trace. */
 function currentTrace(): { traceId?: string } {
   const span = trace.getActiveSpan()?.spanContext();
   return span && isSpanContextValid(span) ? { traceId: span.traceId } : {};

@@ -26,6 +26,7 @@ export class StoreClient implements IStore {
     this.readAttempts = readAttempts;
   }
 
+  /** The order with this number, or undefined when the API answers 404. */
   async findOrder(orderNumber: string): Promise<IOrder | undefined> {
     try {
       return await this.get<IOrder>(`/api/orders/number/${encodeURIComponent(orderNumber)}`);
@@ -35,30 +36,37 @@ export class StoreClient implements IStore {
     }
   }
 
+  /** One page of orders matching the filter, sorted by creation date. */
   listOrders({ oldestFirst = false, ...filter }: IOrderFilter): Promise<IPage<IOrder>> {
     return this.get('/api/orders', { ...filter, sortBy: 'createdAt', sortOrder: oldestFirst ? 'asc' : 'desc' });
   }
 
+  /** Sets an order's status. Not for cancelling, which has its own endpoint. */
   updateOrderStatus(orderId: string, status: OrderStatus, reason?: string): Promise<IOrder> {
     return this.write('POST', `/api/orders/${orderId}/status`, { status, reason });
   }
 
+  /** Cancels an order, returning its items to stock if `restockItems` is set. */
   cancelOrder(orderId: string, { restockItems, reason }: { restockItems: boolean; reason?: string }): Promise<IOrder> {
     return this.write('POST', `/api/orders/${orderId}/cancel`, { restockItems, reason });
   }
 
+  /** One page of products whose name, description or SKU matches, sorted by name. */
   searchProducts(search: string, limit: number): Promise<IPage<IProduct>> {
     return this.get('/api/products', { search, limit, sortBy: 'name', sortOrder: 'asc' });
   }
 
+  /** Replaces a product's description. */
   updateProduct(productId: string, changes: { description: string }): Promise<IProduct> {
     return this.write('PUT', `/api/products/${productId}`, changes);
   }
 
+  /** Sets a variant's price. */
   updateVariant(productId: string, variantId: string, changes: { price: number }): Promise<IProductVariant> {
     return this.write('PUT', `/api/products/${productId}/variants/${variantId}`, changes);
   }
 
+  /** Whether the store API's health check answers successfully in time. */
   async isHealthy(): Promise<boolean> {
     try {
       const response = await fetch(`${this.baseUrl}/health`, { signal: AbortSignal.timeout(this.timeoutMs) });
@@ -68,6 +76,10 @@ export class StoreClient implements IStore {
     }
   }
 
+  /**
+   * Sends a GET with the defined query values. Retries when the store is unavailable, waiting
+   * longer each time, up to `readAttempts` tries.
+   */
   private async get<T>(path: string, query: Record<string, string | number | undefined> = {}): Promise<T> {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) {
@@ -90,6 +102,10 @@ export class StoreClient implements IStore {
     return this.send(method, path, body);
   }
 
+  /**
+   * Sends one request and returns the data of its response. Throws `StoreUnavailableError` for
+   * network errors, timeouts and 5xx, and `StoreApiError` when the API refuses the request.
+   */
   private async send<T>(method: string, path: string, body?: unknown): Promise<T> {
     let response: Response;
     let envelope: IApiEnvelope<T>;

@@ -48,6 +48,11 @@ export class ChatService implements IChatTurnRunner {
     });
   }
 
+  /**
+   * Runs one turn and streams its events. Throws a 409 `ChatError` while the session's previous
+   * turn is still running. A decision keeps running if the browser disconnects; a typed message
+   * stops.
+   */
   async *runTurn(sessionId: string, input: ChatInput, clientGone: AbortSignal): AsyncGenerator<Event> {
     if (this.busySessions.has(sessionId)) {
       throw new ChatError(409, 'I am still working on your previous message.');
@@ -74,6 +79,10 @@ export class ChatService implements IChatTurnRunner {
     }
   }
 
+  /**
+   * The message to send for this input. A decision must answer an open proposal of the session; a
+   * typed message creates the session if it is new.
+   */
   private async prepare(sessionId: string, input: ChatInput): Promise<Content> {
     const key = { appName: APP_NAME, userId: ADMIN_USER_ID, sessionId };
     if (input.type === 'decision') {
