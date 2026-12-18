@@ -16,8 +16,9 @@ const CHARACTERS_PER_TOKEN = 2.5;
 const CHARACTERS_PER_PROMPT_TOKEN = 4;
 
 /**
- * Keeps the conversation within the model's context. Ollama silently drops the oldest messages of a
- * prompt that is too long, and the model then makes up what it no longer sees.
+ * Keeps the conversation within the model's context. Ollama silently drops the middle of a prompt
+ * that is too long, keeping only the instructions and the last message, and the model then makes up
+ * what it no longer sees.
  *
  * Long results and replies of older turns are always shortened, so that "show the orders again" leads
  * to a new lookup instead of a copy of old data. If there is still no room, the previous turn is

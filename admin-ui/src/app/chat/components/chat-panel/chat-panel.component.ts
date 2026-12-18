@@ -11,61 +11,8 @@ const EXAMPLES = ['Show pending orders', 'Mark order ORD-1002 as shipped', 'Chan
 @Component({
   selector: 'app-chat-panel',
   imports: [ProposalCard],
-  template: `
-    <div class="title">
-      <h2>Store Assistant</h2>
-      @if (session.messages().length > 0) {
-        <button type="button" class="btn" (click)="session.reset()">New chat</button>
-      }
-    </div>
-
-    <div #log class="log" role="log" aria-label="Conversation" tabindex="0">
-      @if (session.messages().length === 0) {
-        <p>Ask me about orders and products, or tell me what to change. I always ask before changing anything.</p>
-        @for (example of examples; track example) {
-          <button type="button" class="example" (click)="session.send(example)">{{ example }}</button>
-        }
-      }
-      @for (message of session.messages(); track message.id) {
-        @for (part of message.parts; track $index) {
-          @if (part.type === 'text' && part.text) {
-            <p class="message {{ message.role }}">{{ part.text }}</p>
-          } @else if (part.type === 'data-proposal') {
-            <app-proposal-card
-              [proposal]="part.data"
-              [decision]="session.decisionOn(part.data.id)"
-              [disabled]="session.isBusy()"
-              (decided)="session.decide(part.data, $event)"
-            />
-          }
-        }
-      }
-      @if (session.isBusy()) {
-        <p class="working">Working on it...</p>
-      }
-      @if (session.error(); as error) {
-        <div class="error" role="alert">
-          {{ error.message }}
-          <button type="button" class="retry" (click)="session.retry()">Try again</button>
-        </div>
-      }
-    </div>
-
-    <form (submit)="send($event)">
-      <textarea
-        class="field"
-        rows="2"
-        maxlength="4000"
-        placeholder="How can I help with your store today?"
-        aria-label="Message"
-        [value]="draft()"
-        (input)="draft.set($any($event.target).value)"
-        (keydown.enter)="send($event)"
-      ></textarea>
-      <button type="submit" class="btn btn-primary" [disabled]="!canSend()">Send</button>
-    </form>
-  `,
-  styleUrl: './chat-panel.component.css',
+  templateUrl: './chat-panel.component.html',
+  styleUrls: ['./chat-panel.component.css'],
 })
 export class ChatPanel {
   protected readonly session = inject(ChatSession);
