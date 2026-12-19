@@ -1,0 +1,48 @@
+@if (gapFirst()) {
+  <div class="gap">
+    <button type="button" class="add" aria-label="Add a step here" (click)="add(ref(), 0)">
+      +
+    </button>
+  </div>
+}
+@for (step of steps(); track step.id; let last = $last; let index = $index) {
+  <app-step-card [step]="step" [stepId]="step.id" />
+  @if (step.type === 'if') {
+    <div class="stem"></div>
+    <div class="branches">
+      @for (branch of branches; track branch) {
+        <div class="branch" [class.not-taken]="taken(step.id) && taken(step.id) !== branch">
+          <span class="branch-label" [class.yes]="branch === 'yes'">{{
+            branch === 'yes' ? 'Yes' : 'No'
+          }}</span>
+          <div class="gap">
+            <button
+              type="button"
+              class="add"
+              [attr.aria-label]="'Add a step to ' + (branch === 'yes' ? 'Yes' : 'No')"
+              (click)="add(branchRef(step.id, branch), 0)"
+            >
+              +
+            </button>
+          </div>
+          <app-step-list [steps]="step[branch]" [ref]="branchRef(step.id, branch)" />
+          @if (step[branch].length === 0) {
+            <span class="end">{{ branch === 'no' ? 'Nothing happens' : 'Add a step' }}</span>
+          }
+        </div>
+      }
+    </div>
+  }
+  @if (gapAfter(step, last)) {
+    <div class="gap">
+      <button
+        type="button"
+        class="add"
+        aria-label="Add a step here"
+        (click)="add(ref(), index + 1)"
+      >
+        +
+      </button>
+    </div>
+  }
+}

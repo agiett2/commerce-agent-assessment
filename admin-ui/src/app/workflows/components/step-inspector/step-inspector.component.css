@@ -1,0 +1,151 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+h3 {
+  font-size: 1.25rem;
+  color: #2c3e50;
+  line-height: 1.2;
+}
+
+.muted {
+  color: var(--wf-muted);
+  font-weight: 400;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.summary {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--wf-soft);
+}
+
+.problems {
+  padding: 10px 12px 10px 30px;
+  border-radius: 8px;
+  background: var(--wf-warn-bg);
+  color: var(--wf-warn);
+  font-size: 0.9rem;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.insert {
+  max-width: 55%;
+  min-height: 32px;
+  border: 0;
+  background: none;
+  color: var(--wf-accent);
+  font-weight: 500;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.with-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.field {
+  min-height: 42px;
+}
+
+.code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.85rem;
+}
+
+textarea.field {
+  resize: vertical;
+}
+
+.check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  flex: none;
+}
+
+.rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42px;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--wf-line);
+  border-radius: 8px;
+  background: var(--wf-soft);
+}
+
+.rule .field {
+  grid-column: 1;
+}
+
+.remove {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 0;
+}
+
+.advanced {
+  border-top: 1px solid var(--wf-line);
+  padding-top: 12px;
+}
+
+.advanced[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 1px solid var(--wf-line);
+  padding-top: 14px;
+}
+
+.danger {
+  margin-left: auto;
+  background: #b03a2e;
+}
+
+.error-text {
+  color: var(--wf-warn);
+}

@@ -1,0 +1,140 @@
+<div class="toolbar">
+  <div class="title">
+    <select
+      #menu
+      class="field picker"
+      aria-label="Open or create a workflow"
+      (change)="choose(menu)"
+    >
+      <optgroup label="Your workflows">
+        @for (workflow of editor.workflows(); track workflow.id) {
+          <option [value]="workflow.id" [selected]="workflow.id === editor.workflow().id">
+            {{ workflow.name }}{{ workflow.enabled ? ' (on)' : '' }}
+          </option>
+        }
+      </optgroup>
+      <optgroup label="Create">
+        <option value="new">New empty workflow</option>
+        @for (template of templates; track template.name; let i = $index) {
+          <option [value]="'template:' + i">From template: {{ template.name }}</option>
+        }
+      </optgroup>
+    </select>
+    <input
+      class="name"
+      aria-label="Workflow name"
+      [value]="editor.workflow().name"
+      (input)="rename($any($event.target).value)"
+      (change)="editor.commit()"
+    />
+  </div>
+
+  <div class="controls">
+    @if (editor.problemCount(); as count) {
+      <span class="badge warn"
+        >{{ count }} {{ count === 1 ? 'step needs' : 'steps need' }} details</span
+      >
+    } @else {
+      <span class="badge ok">Ready to turn on</span>
+    }
+    <button
+      type="button"
+      role="switch"
+      class="switch"
+      [attr.aria-checked]="editor.workflow().enabled"
+      [disabled]="editor.problemCount() > 0"
+      (click)="editor.setEnabled(!editor.workflow().enabled)"
+    >
+      <span class="track" aria-hidden="true"></span>
+      {{ editor.workflow().enabled ? 'On' : 'Off' }}
+    </button>
+    <button
+      type="button"
+      class="btn"
+      title="Undo (Ctrl+Z)"
+      [disabled]="!editor.canUndo()"
+      (click)="editor.undo()"
+    >
+      Undo
+    </button>
+    <button
+      type="button"
+      class="btn"
+      title="Redo (Ctrl+Shift+Z)"
+      [disabled]="!editor.canRedo()"
+      (click)="editor.redo()"
+    >
+      Redo
+    </button>
+    <div class="segmented" role="group" aria-label="View">
+      <button
+        type="button"
+        [attr.aria-pressed]="editor.view() === 'steps'"
+        (click)="editor.view.set('steps')"
+      >
+        Steps
+      </button>
+      <button
+        type="button"
+        [attr.aria-pressed]="editor.view() === 'json'"
+        (click)="editor.view.set('json')"
+      >
+        JSON
+      </button>
+    </div>
+    <button
+      type="button"
+      class="btn delete"
+      (click)="deleteWorkflow()"
+      (blur)="confirmingDelete.set(false)"
+    >
+      {{ confirmingDelete() ? 'Click again to delete' : 'Delete workflow' }}
+    </button>
+  </div>
+</div>
+
+<div class="workspace">
+  <section #canvas class="canvas" aria-label="Workflow steps">
+    @if (editor.view() === 'steps') {
+      <div class="flow">
+        <app-step-card [step]="editor.workflow().trigger" stepId="trigger" />
+        <app-step-list [steps]="editor.workflow().steps" ref="root" [gapFirst]="true" />
+        @if (editor.workflow().steps.length) {
+          <span class="end">End</span>
+        }
+      </div>
+    } @else {
+      <app-workflow-json />
+    }
+  </section>
+
+  <aside>
+    <div class="tabs" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="editor.tab() === 'step'"
+        (click)="editor.tab.set('step')"
+      >
+        Step settings
+      </button>
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="editor.tab() === 'test'"
+        (click)="editor.tab.set('test')"
+      >
+        Test run
+      </button>
+    </div>
+    <div class="panel" role="tabpanel">
+      @if (editor.tab() === 'step') {
+        <app-step-inspector />
+      } @else {
+        <app-test-run-panel />
+      }
+    </div>
+  </aside>
+</div>
+
+<app-step-palette />

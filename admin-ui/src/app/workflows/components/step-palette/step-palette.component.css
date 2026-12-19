@@ -1,0 +1,89 @@
+dialog {
+  width: min(540px, calc(100vw - 24px));
+  max-height: min(640px, calc(100vh - 40px));
+  margin: auto;
+  padding: 16px;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 30%);
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+dialog::backdrop {
+  background: rgb(20 30 40 / 50%);
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+h3 {
+  font-size: 1.2rem;
+  color: #2c3e50;
+}
+
+.close {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--wf-soft);
+}
+
+.options {
+  overflow: auto;
+  margin: 0 -8px;
+}
+
+h4 {
+  margin: 10px 8px 2px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--wf-muted);
+}
+
+.option {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.option:hover,
+.option:focus-visible {
+  background: var(--wf-soft);
+  outline: none;
+}
+
+.option strong,
+.option small {
+  display: block;
+}
+
+.option small,
+.none {
+  color: var(--wf-muted);
+  font-size: 0.85rem;
+}
+
+.none {
+  padding: 8px;
+}

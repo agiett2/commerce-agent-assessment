@@ -1,0 +1,40 @@
+<button
+  type="button"
+  class="card"
+  [class.selected]="editor.selectedId() === stepId()"
+  [class.skipped]="run()?.status === 'skipped'"
+  [attr.aria-pressed]="editor.selectedId() === stepId()"
+  (click)="editor.select(stepId())"
+>
+  <app-step-icon [type]="step().type" />
+  <span class="body">
+    <span class="label">{{ type().label }}</span>
+    <span class="sentence"><app-sentence [parts]="sentence()" /></span>
+    <span class="badges">
+      @if (hasProblems()) {
+        <span class="badge warn">Needs details</span>
+      }
+      @if (type().writes) {
+        <span class="badge">{{
+          settings()?.approve === false ? 'Runs without asking' : 'Asks first'
+        }}</span>
+      }
+      @if (settings()?.retries) {
+        <span class="badge">Retries {{ settings()?.retries }}×</span>
+      }
+      @if (!hasProblems()) {
+        @switch (run()?.status) {
+          @case ('ran') {
+            <span class="badge ok">✓ Ran in test</span>
+          }
+          @case ('approval') {
+            <span class="badge wait">Waits for approval</span>
+          }
+          @case ('failed') {
+            <span class="badge warn">Failed in test</span>
+          }
+        }
+      }
+    </span>
+  </span>
+</button>

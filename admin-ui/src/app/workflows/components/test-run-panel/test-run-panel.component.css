@@ -1,0 +1,117 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+h3 {
+  font-size: 1.25rem;
+  color: #2c3e50;
+  line-height: 1.25;
+}
+
+.muted {
+  color: var(--wf-muted);
+  font-size: 0.9rem;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.error-text {
+  color: var(--wf-warn);
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.85rem;
+  resize: vertical;
+}
+
+.sample[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.trace {
+  list-style: none;
+}
+
+.trace li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--wf-line);
+  font-size: 0.9rem;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  margin: 6px 0 0 4px;
+  border-radius: 50%;
+  background: var(--wf-accent);
+}
+
+.approval .dot {
+  background: var(--wf-wait);
+}
+
+.failed .dot {
+  background: var(--wf-warn);
+}
+
+.skipped {
+  color: var(--wf-muted);
+}
+
+.skipped .dot {
+  background: var(--wf-line);
+}
+
+.title {
+  border: 0;
+  padding: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.title:hover {
+  color: var(--wf-accent);
+}
+
+details summary {
+  font-weight: 500;
+  color: var(--wf-accent);
+}
+
+pre {
+  margin-top: 6px;
+  padding: 8px;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: var(--wf-soft);
+  font-size: 0.8rem;
+}

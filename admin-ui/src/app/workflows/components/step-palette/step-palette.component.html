@@ -1,0 +1,45 @@
+<dialog
+  #dialog
+  aria-labelledby="palette-title"
+  (close)="editor.palette.set(undefined)"
+  (click)="closeOnBackdrop($event)"
+>
+  <div class="head">
+    <h3 id="palette-title">
+      {{ forTrigger() ? 'Choose what starts the workflow' : 'Add a step' }}
+    </h3>
+    <button type="button" class="close" aria-label="Close" (click)="dialog.close()">✕</button>
+  </div>
+  <input
+    #search
+    class="field"
+    type="search"
+    placeholder="Search: email, cancel, wait, code…"
+    aria-label="Search step types"
+    (input)="query.set(search.value)"
+    (keydown.enter)="pickFirst($event)"
+  />
+  <div class="options">
+    @for (group of groups(); track group.label) {
+      @if (!forTrigger()) {
+        <h4>{{ group.label }}</h4>
+      }
+      @for (type of group.types; track type) {
+        <button type="button" class="option" (click)="pick(type)">
+          <app-step-icon [type]="type" />
+          <span>
+            <strong>{{ types[type].label }}</strong>
+            <small>
+              {{ types[type].description }}
+              @if (types[type].writes) {
+                · asks before changing the store
+              }
+            </small>
+          </span>
+        </button>
+      }
+    } @empty {
+      <p class="none">Nothing matches “{{ query() }}”.</p>
+    }
+  </div>
+</dialog>

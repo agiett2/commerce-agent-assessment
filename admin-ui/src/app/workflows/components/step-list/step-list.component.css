@@ -1,0 +1,118 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.gap,
+.stem {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 52px;
+  position: relative;
+}
+
+.stem {
+  height: 16px;
+}
+
+.gap::before,
+.stem::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  border-left: 2px solid var(--wf-line);
+}
+
+.add {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--wf-line);
+  background: white;
+  color: var(--wf-muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* A larger target than the visible circle. */
+.add::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+
+.add:hover,
+.add:focus-visible {
+  border-color: var(--wf-accent);
+  color: var(--wf-accent);
+  outline: none;
+}
+
+.branches {
+  display: grid;
+  /* Equal columns keep the fork centred under the condition. */
+  grid-template-columns: 1fr 1fr;
+  gap: 0 28px;
+  padding-top: 18px;
+}
+
+.branch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+.branch::before {
+  content: '';
+  position: absolute;
+  top: -18px;
+  height: 18px;
+  border-top: 2px solid var(--wf-line);
+}
+
+.branch:first-child::before {
+  left: 50%;
+  right: -16px;
+  border-left: 2px solid var(--wf-line);
+  border-top-left-radius: 12px;
+}
+
+.branch:last-child::before {
+  left: -16px;
+  right: 50%;
+  border-right: 2px solid var(--wf-line);
+  border-top-right-radius: 12px;
+}
+
+.branch-label,
+.end {
+  position: relative;
+  font-size: 0.8rem;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: white;
+  border: 1px solid var(--wf-line);
+}
+
+.branch-label {
+  font-weight: 600;
+}
+
+.branch-label.yes {
+  color: var(--wf-accent);
+  border-color: var(--wf-accent);
+}
+
+.not-taken .branch-label {
+  opacity: 0.5;
+}
+
+.end {
+  color: var(--wf-muted);
+  border-style: dashed;
+}

@@ -1,0 +1,242 @@
+<div class="head">
+  <app-step-icon [type]="step().type" />
+  <div>
+    <h3>{{ type().label }}</h3>
+    <span class="muted">{{ category() }}</span>
+  </div>
+</div>
+
+<p class="summary"><app-sentence [parts]="sentence()" /></p>
+
+@if (problems().length) {
+  <ul class="problems" aria-label="Needs details">
+    @for (problem of problems(); track problem) {
+      <li>{{ problem }}</li>
+    }
+  </ul>
+}
+
+@for (field of type().fields; track field.key) {
+  @if (field.kind === 'checkbox') {
+    <label class="check">
+      <input
+        type="checkbox"
+        [id]="'field-' + field.key"
+        [checked]="paramOf(field)"
+        (change)="setParam(field, $event.target); editor.commit()"
+      />
+      {{ field.label }}
+    </label>
+  } @else {
+    <div class="field-group">
+      <div class="field-label">
+        <label [for]="'field-' + field.key">{{ field.label }}</label>
+        @if (field.acceptsData) {
+          <select
+            #menu
+            class="insert"
+            [attr.aria-label]="'Insert data into ' + field.label"
+            (change)="insertData(field, menu)"
+          >
+            <option value="">+ Insert data</option>
+            @for (option of data(); track option.path) {
+              <option [value]="option.path">{{ option.label }}</option>
+            }
+          </select>
+        }
+      </div>
+      <div class="with-unit">
+        @switch (field.kind) {
+          @case ('select') {
+            <select
+              class="field"
+              [id]="'field-' + field.key"
+              (change)="setParam(field, $event.target); editor.commit()"
+            >
+              @for (option of field.options; track option[0]) {
+                <option [value]="option[0]" [selected]="option[0] === paramOf(field)">
+                  {{ option[1] }}
+                </option>
+              }
+            </select>
+          }
+          @case ('textarea') {
+            <textarea
+              class="field"
+              rows="4"
+              [id]="'field-' + field.key"
+              [value]="paramOf(field)"
+              (input)="setParam(field, $event.target)"
+              (change)="editor.commit()"
+            ></textarea>
+          }
+          @case ('code') {
+            <textarea
+              class="field code"
+              rows="7"
+              spellcheck="false"
+              [id]="'field-' + field.key"
+              [value]="paramOf(field)"
+              (input)="setParam(field, $event.target)"
+              (change)="editor.commit()"
+            ></textarea>
+          }
+          @default {
+            <input
+              class="field"
+              [type]="field.kind === 'number' ? 'number' : field.kind === 'time' ? 'time' : 'text'"
+              [attr.min]="field.kind === 'number' ? 0 : null"
+              [id]="'field-' + field.key"
+              [value]="paramOf(field)"
+              (input)="setParam(field, $event.target)"
+              (change)="editor.commit()"
+            />
+          }
+        }
+        @if (field.unit) {
+          <span class="muted">{{ field.unit }}</span>
+        }
+      </div>
+      @if (field.help) {
+        <p class="muted small">{{ field.help }}</p>
+      }
+      @if (field.acceptsData && previewOf(paramOf(field)); as preview) {
+        <p class="muted small">
+          With the test data: <strong>{{ preview }}</strong>
+        </p>
+      }
+    </div>
+  }
+}
+
+@if (condition(); as step) {
+  <div class="field-group">
+    <span class="field-label">Go down “Yes” when</span>
+    @if (step.rules.length > 1) {
+      <select
+        class="field"
+        aria-label="How the conditions combine"
+        (change)="setMatch($any($event.target).value)"
+      >
+        <option value="all" [selected]="step.match === 'all'">all of these are true</option>
+        <option value="any" [selected]="step.match === 'any'">any of these is true</option>
+      </select>
+    }
+  </div>
+  @for (rule of step.rules; track $index; let i = $index) {
+    <div class="rule">
+      <select
+        class="field"
+        [attr.aria-label]="'Data condition ' + (i + 1) + ' checks'"
+        (change)="setRule(i, 'field', $any($event.target).value); editor.commit()"
+      >
+        <option value="" [selected]="rule.field === ''">Choose data…</option>
+        @for (option of data(); track option.path) {
+          <option [value]="option.path" [selected]="option.path === rule.field">
+            {{ option.label }}
+          </option>
+        }
+        @if (isCustomField(rule.field)) {
+          <option [value]="rule.field" selected>{{ rule.field }}</option>
+        }
+      </select>
+      <select
+        class="field"
+        [attr.aria-label]="'Comparison of condition ' + (i + 1)"
+        (change)="setRule(i, 'op', $any($event.target).value); editor.commit()"
+      >
+        @for (op of operators; track op[0]) {
+          <option [value]="op[0]" [selected]="op[0] === rule.op">{{ op[1] }}</option>
+        }
+      </select>
+      @if (rule.op !== 'empty') {
+        <input
+          class="field"
+          placeholder="Value"
+          [attr.aria-label]="'Value of condition ' + (i + 1)"
+          [value]="rule.value"
+          (input)="setRule(i, 'value', $any($event.target).value)"
+          (change)="editor.commit()"
+        />
+      }
+      <button
+        type="button"
+        class="btn remove"
+        [attr.aria-label]="'Remove condition ' + (i + 1)"
+        [disabled]="step.rules.length < 2"
+        (click)="removeRule(i)"
+      >
+        ✕
+      </button>
+    </div>
+  }
+  <button type="button" class="btn" (click)="addRule()">+ Add another condition</button>
+}
+
+@if (action(); as step) {
+  <details class="advanced">
+    <summary>Advanced <span class="muted">step key, errors, approval</span></summary>
+    <div class="field-group">
+      <label class="field-label" for="step-key">Step key</label>
+      <input
+        id="step-key"
+        class="field code"
+        spellcheck="false"
+        [value]="step.id"
+        (change)="rename($any($event.target))"
+      />
+      @if (renameError(); as error) {
+        <p class="small error-text" role="alert">{{ error }}</p>
+      }
+      <p class="muted small">
+        Later steps use this step’s results as <code>{{ referenceHint() }}</code>. Renaming updates
+        them.
+      </p>
+    </div>
+    @if (type().writes) {
+      <label class="check">
+        <input
+          type="checkbox"
+          [checked]="step.settings.approve"
+          (change)="setSetting('approve', $event.target)"
+        />
+        Ask a person to approve before changing the store
+      </label>
+    }
+    <div class="field-group">
+      <label class="field-label" for="on-error">If this step fails</label>
+      <select id="on-error" class="field" (change)="setSetting('onError', $event.target)">
+        <option value="stop" [selected]="step.settings.onError === 'stop'">
+          Stop the workflow
+        </option>
+        <option value="continue" [selected]="step.settings.onError === 'continue'">
+          Skip it and carry on
+        </option>
+      </select>
+    </div>
+    @if (type().category !== 'logic') {
+      <div class="field-group">
+        <label class="field-label" for="retries">Retries before failing</label>
+        <input
+          id="retries"
+          class="field"
+          type="number"
+          min="0"
+          max="10"
+          [value]="step.settings.retries"
+          (change)="setSetting('retries', $event.target)"
+        />
+      </div>
+    }
+  </details>
+  <div class="actions">
+    <button type="button" class="btn" (click)="editor.moveStep(step.id, -1)">↑ Up</button>
+    <button type="button" class="btn" (click)="editor.moveStep(step.id, 1)">↓ Down</button>
+    <button type="button" class="btn" (click)="editor.duplicateStep(step.id)">Duplicate</button>
+    <button type="button" class="btn danger" (click)="editor.removeStep(step.id)">Delete</button>
+  </div>
+} @else {
+  <button type="button" class="btn" (click)="editor.palette.set({ mode: 'trigger' })">
+    Change trigger
+  </button>
+}

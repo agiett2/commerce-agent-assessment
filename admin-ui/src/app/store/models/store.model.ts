@@ -18,7 +18,9 @@ export interface IOrder {
   id: string;
   orderNumber: string;
   status: OrderStatus;
+  paymentStatus?: string;
   customerEmail: string;
+  billingAddress?: { firstName?: string; lastName?: string };
   createdAt: string;
   lineItems: unknown[];
   grandTotal: number;

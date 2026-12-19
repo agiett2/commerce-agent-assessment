@@ -1,0 +1,59 @@
+<h3>{{ summary() }}</h3>
+<p class="muted">
+  Test runs update as you edit. Nothing is sent and the store isn’t changed. Code steps do run, in
+  your browser.
+</p>
+
+@if (usesOrders() && !custom()) {
+  <label class="field-group">
+    <span class="field-label">Test with</span>
+    <select class="field" (change)="chooseOrder($any($event.target).value)">
+      @for (order of editor.orders(); track order.id) {
+        <option [value]="order.id" [selected]="order.orderNumber === orderNumber()">
+          {{ order.orderNumber }} · {{ order.status }} · {{ order.grandTotal | currency }}
+        </option>
+      }
+      <option value="example" [selected]="editor.sample()?.kind === 'example'">
+        Example order (not from your store)
+      </option>
+    </select>
+  </label>
+}
+
+<details class="sample" [open]="custom()">
+  <summary>Edit test data <span class="muted">JSON</span></summary>
+  <textarea
+    class="field code"
+    rows="10"
+    spellcheck="false"
+    aria-label="Test data"
+    [value]="sampleJson()"
+    (input)="editJson($any($event.target).value)"
+  ></textarea>
+  @if (jsonError(); as error) {
+    <p class="small error-text" role="alert">{{ error }}</p>
+  }
+  @if (custom()) {
+    <button type="button" class="btn" (click)="resetSample()">Use an order again</button>
+  }
+</details>
+
+<ol class="trace" aria-label="Test run">
+  @for (entry of editor.trace(); track entry.stepId) {
+    <li [class]="entry.status">
+      <span class="dot" aria-hidden="true"></span>
+      <div>
+        <button type="button" class="title" (click)="editor.select(entry.stepId)">
+          {{ entry.title }}
+        </button>
+        <div><app-sentence [parts]="entry.detail" /></div>
+        @if (entry.output && entry.status !== 'skipped') {
+          <details>
+            <summary>Output</summary>
+            <pre>{{ entry.output | json }}</pre>
+          </details>
+        }
+      </div>
+    </li>
+  }
+</ol>
