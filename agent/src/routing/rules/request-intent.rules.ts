@@ -38,7 +38,7 @@ export function classifyRequest(messages: IMessage[]): IClassification {
 
   // "the white one" answers a question about an earlier request, which it completes.
   const isAnswer = previous?.from === 'assistant' && previous.text.trim().endsWith('?') && intentOf(latest) === 'other';
-  const intent = isAnswer ? intentOf(typed.at(-2)?.text ?? '') : intentOf(latest);
+  const intent = isAnswer ? intentOfAnswer(previous.text, typed.slice(0, -1)) : intentOf(latest);
   if (intent !== 'change') return { intent, complexity: 'simple', reasons: [] };
 
   const identifiers = new Set((latest.match(IDENTIFIER) ?? []).map((id) => id.toUpperCase()));
@@ -50,6 +50,18 @@ export function classifyRequest(messages: IMessage[]): IClassification {
   ];
   const unique = [...new Set(reasons)];
   return { intent, complexity: unique.length > 0 ? 'complex' : 'simple', reasons: unique };
+}
+
+/**
+ * The intent of an answer such as "yes" or "the white one". It is a change when the question offers one
+ * ("Would you like me to confirm the order?"), and otherwise that of the last real request: earlier
+ * answers like a previous "yes" are skipped, because they carry no intent of their own.
+ */
+function intentOfAnswer(question: string, earlier: IMessage[]): Intent {
+  const lastSentence = question.trim().split(/(?<=[.!?])\s+/).at(-1) ?? '';
+  if (CHANGE.test(lastSentence)) return 'change';
+  const request = earlier.findLast(({ text }) => intentOf(text) !== 'other');
+  return request ? intentOf(request.text) : 'other';
 }
 
 /**

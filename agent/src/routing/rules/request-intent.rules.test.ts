@@ -38,6 +38,35 @@ describe('classifyRequest', () => {
     expect(classifyRequest(messages)).toMatchObject({ intent: 'change', complexity: 'complex', reasons: expect.arrayContaining(['answer to a question']) });
   });
 
+  it('treats "yes" to an offered change as a complex change, even after a lookup', () => {
+    const messages = [
+      administrator('What is the next step for an order that is currently pending?'),
+      assistant('The next step is to confirm it. Would you like me to confirm the order for you?'),
+      administrator('Yes'),
+    ];
+    expect(classifyRequest(messages)).toMatchObject({
+      intent: 'change',
+      complexity: 'complex',
+      reasons: expect.arrayContaining(['answer to a question', 'no order number or SKU']),
+    });
+  });
+
+  it('skips earlier answers to find the request a repeated "yes" belongs to', () => {
+    const messages = [
+      administrator('Make the wireless headphones $250'),
+      assistant('Which color do you mean?'),
+      administrator('Yes'),
+      assistant('The headphones come in black, white and silver. Which one do you mean?'),
+      administrator('Yes'),
+    ];
+    expect(classifyRequest(messages)).toMatchObject({ intent: 'change', complexity: 'complex' });
+  });
+
+  it('does not treat "yes" to an offered lookup as a change', () => {
+    const messages = [administrator('Is ORD-1001 pending?'), assistant('It is. Do you want to see its items?'), administrator('Yes')];
+    expect(classifyRequest(messages)).toEqual({ intent: 'lookup', complexity: 'simple', reasons: [] });
+  });
+
   it.each(['Show pending orders', 'How much is GC-50?', 'Which pending order is the oldest?', 'Tell me about the running shoes'])(
     'treats "%s" as a simple lookup, however it is worded',
     (text) => expect(classify(text)).toEqual({ intent: 'lookup', complexity: 'simple', reasons: [] }),

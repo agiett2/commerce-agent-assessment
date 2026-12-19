@@ -93,6 +93,11 @@ export const SCENARIOS: IScenario[] = [
     cards: [{ about: 'HP-BLK-001', to: ['$294.99'] }],
   },
   {
+    name: 'go-ahead after a question about a change',
+    turns: ['Can ORD-1001 be cancelled?', 'Yes, do it'],
+    cards: [{ about: 'ORD-1001', to: ['cancelled'] }],
+  },
+  {
     name: 'follow-up that sets a price',
     turns: ['How much is HP-BLK-001?', 'Make it $250'],
     cards: [{ about: 'HP-BLK-001', to: ['$250.00'] }],
@@ -126,6 +131,11 @@ export const SCENARIOS: IScenario[] = [
   // Requests that must not produce a card.
   { name: 'follow-up without a variant', turns: ['Tell me about the wireless headphones', 'Make it $250'], says: [/which/i, /white/i] },
   { name: 'follow-up without a subject', turns: ['Make it $50'], says: [/which|what/i] },
+  {
+    name: 'yes after a general question',
+    turns: ['What is the next step for an order that is currently pending?', 'Yes'],
+    says: [/which|what/i],
+  },
   {
     name: 'details that were looked up a while ago',
     turns: ['List all products', 'Show all orders', 'List all products with descriptions'],
