@@ -3,7 +3,7 @@ import { type Content, FinishReason, type Part, type Tool } from '@google/genai'
 import { trace } from '@opentelemetry/api';
 import { textOf } from '../../content.js';
 import { LLM_UNAVAILABLE } from '../models/errors.model.js';
-import type { IOllamaChunk, IOllamaModelInfo } from '../models/ollama.model.js';
+import type { IOllamaChunk, IOllamaLlmOptions, IOllamaModelInfo } from '../models/ollama.model.js';
 import { toOllamaMessages, toOllamaTool } from '../utils/ollama-protocol.util.js';
 
 /**
@@ -22,12 +22,7 @@ class LlmUnavailableError extends Error {
   override name = 'LlmUnavailableError';
 }
 
-export interface IOllamaLlmOptions {
-  baseUrl: string;
-  model: string;
-  think: boolean;
-  contextTokens: number;
-}
+
 
 /** Lets ADK agents run on a local Ollama model. ADK for TypeScript only ships Gemini adapters. */
 export class OllamaLlm extends BaseLlm {

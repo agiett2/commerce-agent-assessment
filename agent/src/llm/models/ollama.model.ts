@@ -25,3 +25,11 @@ export interface IOllamaChunk {
 export interface IOllamaModelInfo {
   model_info?: Record<string, unknown>;
 }
+
+
+export interface IOllamaLlmOptions {
+  baseUrl: string;
+  model: string;
+  think: boolean;
+  contextTokens: number;
+}
